@@ -203,6 +203,9 @@ def main(src, dest, today):
                 continue
             if j["source"] == "compass":
                 j["employer"] = "Chartwells K12 (Compass Group)" if slug == "school-day-jobs" else "Levy (Compass Group)"
+            if j["source"] == "delawarenorth":
+                # Each idea page picks its jobs by employer, so an employer must not span two ideas.
+                j["employer"] = "Delaware North Parks and Resorts" if slug == "live-somewhere-new" else "Delaware North Sportservice"
             j["title"], j["kind"] = tidy_title(j["title"]), kind(j, text)
             if not j["kind"]:
                 why["hours not stated"] += 1
