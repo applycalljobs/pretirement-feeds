@@ -1,0 +1,247 @@
+"""Turn the collected jobs into one XML feed per launch idea, ready for the site's Job Importer.
+
+Usage: python3 -I build.py <folder of .jsonl files> <output folder> <today as YYYY-MM-DD>
+A job is kept only if the advert itself supports the idea. Nothing is guessed: missing facts stay empty.
+"""
+import collections
+import datetime as dt
+import glob
+import html
+import json
+import re
+import sys
+from html.parser import HTMLParser
+from xml.sax.saxutils import escape
+
+STATES = dict(zip(
+    "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC "
+    "SD TN TX UT VT VA WA WV WI WY DC".split(),
+    "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,"
+    "Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,"
+    "Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,"
+    "Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,"
+    "Wyoming,District of Columbia".split(",")))
+
+# slug: (label, ceiling, occupational field used by the site)
+IDEAS = {
+    "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
+    "part-time-jobs-with-health-insurance": ("Get health cover until 65", 1500, "Sales / Distribution"),
+    "companion-care-jobs": ("Be the reason someone stays home", 1000, "Social Services / Nursing"),
+    "school-day-jobs": ("Get your summers back", 800, "Education / Training"),
+    "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
+    "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
+    "part-time-expert-jobs": ("Keep the craft, lose the commute", 200, "Consulting"),
+    "ballpark-and-arena-jobs": ("Never miss a home game", 100, "Tourism / Hospitality / Leisure"),
+}
+
+BOSS = re.compile(r"\b(manager|director|chief|vice president|head of|general manager|executive|sr\.? analyst|analyst|engineer(ing)?|"
+                  r"architect|intern(ship)?|apprentice)\b", re.I)
+
+
+class Clean(HTMLParser):
+    """Keep simple formatting only, so adverts look the same on every page."""
+    KEEP = {"p", "ul", "ol", "li", "strong", "b", "em", "i", "br", "h3"}
+    SWAP = {"h1": "h3", "h2": "h3", "h4": "h3", "h5": "h3", "h6": "h3", "div": "p", "tr": "p"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip = [], 0
+
+    def tag(self, t):
+        t = self.SWAP.get(t, t)
+        return t if t in self.KEEP else None
+
+    def handle_starttag(self, t, attrs):
+        if t in ("script", "style"):
+            self.skip += 1
+        elif self.tag(t):
+            self.out.append(f"<{self.tag(t)}>")
+
+    def handle_endtag(self, t):
+        if t in ("script", "style"):
+            self.skip = max(0, self.skip - 1)
+        elif self.tag(t) and t != "br":
+            self.out.append(f"</{self.tag(t)}>")
+
+    def handle_data(self, d):
+        if not self.skip:
+            self.out.append(escape(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", d)))
+
+
+def clean(text):
+    for _ in range(2):
+        if re.search(r"&lt;/?(p|div|ul|li|span|br|strong|b)\b", text):
+            text = html.unescape(text)
+    if not re.search(r"<(p|div|ul|br|li)\b", text):
+        text = "".join(f"<p>{html.escape(b, quote=False)}</p>" for b in re.split(r"\n\s*\n", text) if b.strip())
+    c = Clean()
+    c.feed(text)
+    c.close()
+    out = re.sub(r"\s+", " ", "".join(c.out).replace("\xa0", " "))
+    for _ in range(4):
+        out = re.sub(r"<(p|li|ul|ol|strong|b|em|i|h3)>\s*(?:<br>\s*)*</\1>", " ", out)
+    out = re.sub(r"<p>\s*(?=<(p|ul|ol|h3)>)", "", out)
+    out = re.sub(r"</(p|ul|ol|h3)>\s*(?:</p>\s*)+", r"</\1> ", out)
+    return re.sub(r"\s+", " ", out).strip()
+
+
+def plain(text):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def tidy_title(t):
+    t = re.sub(r"\s+", " ", html.unescape(t)).strip(" -–|")
+    if t.isupper():
+        small = {"and", "or", "of", "the", "in", "at", "for", "to", "a"}
+        t = " ".join(w.lower() if w.lower() in small and i else w if w in ("CDL", "CPA", "II", "III") else w.capitalize()
+                     for i, w in enumerate(t.split()))
+        t = re.sub(r"([(/&-])([a-z])", lambda m: m.group(1) + m.group(2).upper(), t)
+    return t
+
+
+def kind(j, text):
+    """The site only knows full time and part time. Read the advert first, then the employer's own label."""
+    hours = re.search(r"Hours/Week:?\s*(\d+)", text)
+    if hours:
+        return "Part time" if int(hours.group(1)) < 35 else "Full time"
+    shift = re.search(r"Shift Type: (Full|Part) Time", text)
+    if shift:
+        return shift.group(1) + " time"
+    label = f"{j.get('type') or ''}".upper().replace("_", " ").replace("-", " ")
+    if re.search(r"part[- ]?time", j["title"], re.I) or "PART TIME" in label or "CASUAL" in label:
+        return "Part time"
+    if "FULL TIME" in label:
+        return "Full time"
+    if re.search(r"\bpart[- ]time\b", text, re.I) and not re.search(r"\bfull[- ]time\b", text, re.I):
+        return "Part time"
+    if re.search(r"\bfull[- ]time\b", text, re.I) and not re.search(r"\bpart[- ]time\b", text, re.I):
+        return "Full time"
+    return ""
+
+
+def idea(j, text):
+    s, t = j["source"], j["title"]
+    if s == "vail":
+        if re.search(r"Housing Availability: Yes", text) and re.search(r"Employment Type: [A-Za-z]+ Seasonal", text) and not BOSS.search(t):
+            return "live-somewhere-new"
+    if s == "paylocity" and re.search(r"housing", text, re.I) and not BOSS.search(t):
+        return "live-somewhere-new"
+    if s == "delawarenorth":
+        place = re.search(r"(employee|on-site|dorm[- ]style|furnished|shared|staff|seasonal|company|affordable|low-cost) (employee )?housing"
+                          r"|housing (is )?(available|included|provided)|\bRV (site|spot|space)", text, re.I)
+        if j["unit"] == "Parks & Resorts" and place and not BOSS.search(t):
+            return "live-somewhere-new"
+        venue = re.search(r"arena|stadium|hockey|football|baseball|ballpark|garden", j["venue"], re.I) or j["unit"] == "Boston Holdings"
+        if venue and re.search(r"usher|guest|ticket|tour|attendant|cashier|concession|greeter|host|retail|server|runner|suite", t, re.I) \
+                and not re.search(r"security|cook|culinary|chef", t, re.I) and not BOSS.search(t):
+            return "ballpark-and-arena-jobs"
+    if s == "compass":
+        brand = text[:40]
+        if brand.startswith("Chartwells K12") and re.search(r"food|cashier|cafeteria|kitchen|transport", t, re.I) and not BOSS.search(t):
+            return "school-day-jobs"
+        where = t + " " + text[:200]
+        if brand.startswith("Levy") and re.search(r"arena|stadium|ballpark|\bfield\b|\bpark\b|center|forum", where, re.I) \
+                and re.search(r"usher|guest|ticket|attendant|cashier|concession|host|runner|suite|stand|retail|server", t, re.I) \
+                and not re.search(r"cook|culinary|chef|warehouse|sanitation|supervis|supv", t, re.I) and not BOSS.search(t):
+            return "ballpark-and-arena-jobs"
+    if s == "lowes" and re.search(r"part[- ]time", t, re.I) and re.search(r"health insurance", text, re.I):
+        return "part-time-jobs-with-health-insurance"
+    if s in ("addus", "comfortkeepers") and re.search(r"companion|homemaker|caregiver|home ?care aide", t, re.I) \
+            and not re.search(r"\b(RN|LPN|CNA|nurse|nursing|coordinator|specialist|live[- ]in|overnight)\b", t, re.I) and not BOSS.search(t):
+        return "companion-care-jobs"
+    if s == "firststudent" and re.search(r"driver|monitor|aide|attendant|crossing", t, re.I) \
+            and not re.search(r"paratransit|access a ride|compliance|coordinator|supervisor|safety", t, re.I) and not BOSS.search(t):
+        return "school-day-jobs"
+    if s == "umich" and not re.search(r"healthcare|\bhealth\b|chief|supervisor|laborator|contract officer|machine shop", t, re.I):
+        return "campus-jobs-with-free-classes"
+    if s == "sci" and re.search(r"attendant|assistant|greeter|ambassador|driver|recept", t, re.I) \
+            and not re.search(r"sales|embalm|maintenance|administrative|field operations", t, re.I) and not BOSS.search(t):
+        return "funeral-service-jobs"
+    if s == "newsolutions":
+        return "part-time-expert-jobs"
+    if s == "jacksonhewitt" and re.search(r"experienced|enrolled agent|cpa|senior|consultant", t, re.I) \
+            and not re.search(r"no experience|entry level|manager", t, re.I):
+        return "part-time-expert-jobs"
+    return None
+
+
+def main(src, dest, today):
+    now, why = dt.date.fromisoformat(today), collections.Counter()
+    picked, seen = collections.defaultdict(list), set()
+    for path in sorted(glob.glob(f"{src}/*.jsonl")):
+        for line in open(path):
+            j = json.loads(line)
+            j["description"] = clean(j["description"])
+            text = plain(j["description"])
+            j["description"] = j["description"].replace("[[title]]", html.escape(tidy_title(j["title"]), quote=False))
+            if "[[" in j["description"]:
+                why["unfinished advert"] += 1
+                continue
+            slug = idea(j, text)
+            if not slug:
+                why["not a match"] += 1
+                continue
+            state = (j["state"] or "").strip()
+            j["state"] = STATES.get(state.upper(), state)
+            if j["country"] not in ("US", "USA", "United States", "United States of America", "") or j["state"] not in STATES.values():
+                why["not in the US"] += 1
+                continue
+            if not j["city"].strip() or re.search(r"\d", j["city"]):
+                why["no city"] += 1
+                continue
+            if len(text) < 500:
+                why["advert too short"] += 1
+                continue
+            if j["date"] and (now - dt.date.fromisoformat(j["date"])).days > 365:
+                why["over a year old"] += 1
+                continue
+            if j["expires"] and j["expires"][:10] < today:
+                why["expired"] += 1
+                continue
+            if re.search(r"commission[- ]only|100% commission", text, re.I):
+                why["commission only"] += 1
+                continue
+            if j["source"] == "compass":
+                j["employer"] = "Chartwells K12 (Compass Group)" if slug == "school-day-jobs" else "Levy (Compass Group)"
+            j["title"], j["kind"] = tidy_title(j["title"]), kind(j, text)
+            if not j["kind"]:
+                why["hours not stated"] += 1
+                continue
+            j["city"] = j["city"].title() if j["city"].isupper() else j["city"].strip()
+            key = (j["employer"], j["title"].lower(), j["city"].lower(), j["state"])
+            if key in seen:
+                why["repeat of same job in same city"] += 1
+                continue
+            seen.add(key)
+            picked[slug].append(j)
+    report = {"rejected": dict(why), "feeds": {}}
+    for slug, (label, ceiling, field) in IDEAS.items():
+        # Share the page fairly: take employers in turn, newest first, until the ceiling.
+        by = collections.defaultdict(list)
+        for j in sorted(picked[slug], key=lambda j: j["date"], reverse=True):
+            by[j["employer"]].append(j)
+        jobs = []
+        while len(jobs) < ceiling and any(by.values()):
+            for e in sorted(by):
+                if by[e] and len(jobs) < ceiling:
+                    jobs.append(by[e].pop(0))
+        with open(f"{dest}/{slug}.xml", "w", encoding="utf-8") as f:
+            f.write('<?xml version="1.0" encoding="UTF-8"?>\n<source>\n<jobs>\n')
+            for j in jobs:
+                row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
+                       "city": j["city"], "state": j["state"], "postcode": j["postcode"], "country": "United States",
+                       "address": f"{j['city']}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
+                       "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label}
+                f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
+                f.write("<description><![CDATA[" + j["description"].replace("]]>", "]]&gt;") + "]]></description></job>\n")
+            f.write("</jobs>\n</source>\n")
+        report["feeds"][slug] = {"jobs": len(jobs), "matched": len(picked[slug]),
+                                 "employers": dict(collections.Counter(j["employer"] for j in jobs)),
+                                 "states": len({j["state"] for j in jobs})}
+    with open(f"{dest}/report.json", "w") as f:
+        json.dump(report, f, indent=1)
+    print(json.dumps(report, indent=1))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
