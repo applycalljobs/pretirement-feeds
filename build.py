@@ -171,7 +171,9 @@ def main(src, dest, today):
     for path in sorted(glob.glob(f"{src}/*.jsonl")):
         for line in open(path):
             j = json.loads(line)
-            j["description"] = clean(j["description"])
+            # Emoji can fail to save in some databases, and one bad job could hold up a whole import.
+            j["title"] = re.sub(r"[\U00010000-\U0010FFFF]", "", j["title"])
+            j["description"] = re.sub(r"[\U00010000-\U0010FFFF]", "", clean(j["description"]))
             text = plain(j["description"])
             j["description"] = j["description"].replace("[[title]]", html.escape(tidy_title(j["title"]), quote=False))
             if "[[" in j["description"]:
