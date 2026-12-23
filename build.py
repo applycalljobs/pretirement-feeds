@@ -229,7 +229,7 @@ def main(src, dest, today):
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n<source>\n<jobs>\n')
             for j in jobs:
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
-                       "city": j["city"], "state": j["state"], "postcode": j["postcode"], "country": "United States",
+                       "city": j["city"], "state": j["state"], "postcode": j["postcode"], "country": "US",
                        "address": f"{j['city']}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
                        "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
