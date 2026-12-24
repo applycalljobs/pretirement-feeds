@@ -89,6 +89,54 @@ def plain(text):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
 
 
+# The pay an advert states. Only the employer's own figures: no estimates, no guesses.
+NUM = r"\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
+HOUR = r"(?:\s*(?:/|per|an|a)\s*(?:hr|hour)\b\.?|/h\b|\s*hourly\b)"
+YEAR = r"(?:\s*(?:/|per|an|a)\s*(?:yr|year)\b\.?|\s*(?:annually|annual)\b)"
+TO = r"\s*(?:-|–|—|to)\s*"
+# Words that mean the figure next to them is not the normal rate of pay.
+NOT_PAY = re.compile(r"training|bonus|up to|referral|holiday|weekend|overtime|shift diff|live.?in|tips|differential|scholarship|travel", re.I)
+LABEL = re.compile(r"(?:pay (?:range|rate)s?|fixed pay rate|hourly rates?(?: of pay)?|(?:starting )?wages?(?:/hr)?|salary(?: range)?|rate of pay|starting at|pay)\b[^$.;]{0,30}$", re.I)
+
+
+def number(s):
+    return float(s.replace(",", ""))
+
+
+def pay(text):
+    """Return (low, high, "HOUR" or "YEAR"), or None when the advert is silent or unclear."""
+    found = []
+    for m in re.finditer(NUM + r"(?P<u1>" + HOUR + "|" + YEAR + r")?(?:" + TO + r"\$?\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?!\d))?(?P<u2>" + HOUR + "|" + YEAR + ")?", text, re.I):
+        before = text[max(0, m.start() - 45):m.start()]
+        if NOT_PAY.search(re.split(r"[*•\n]|\.\s", before)[-1][-32:]):
+            continue
+        low = number(m.group(1))
+        high = number(m.group(3)) if m.group(3) else low
+        unit = m.group("u1") or m.group("u2") or ""
+        year = bool(re.search("y(?:ea)?r|annual", unit, re.I))
+        hour = bool(re.search("h(?:ou)?r|/h", unit, re.I))
+        label = LABEL.search(before)
+        if not (unit or label) or high < low:
+            continue
+        if (hour or label and not year) and 7.25 <= low <= 100 and high <= 120 and high <= low * 2.5:
+            found.append((low, high, "HOUR"))
+        elif (year or label and not hour) and 15000 <= low <= 250000 and high <= 300000:
+            found.append((low, high, "YEAR"))
+    if not found or len({f[2] for f in found}) > 1:
+        return None
+    # Several different rates usually mean several shifts or grades: too unclear to state one.
+    if len(set(found)) > 1:
+        return None
+    return found[0]
+
+
+def pay_fields(text):
+    """The salary tags for one job. They stay empty when pay() finds nothing clear."""
+    low, high, unit = pay(text) or ("", "", "")
+    return {"salary_min": f"{low:.2f}" if low else "", "salary_max": f"{high:.2f}" if high else "",
+            "salary_unit": unit, "salary_currency": "USD" if low else ""}
+
+
 def tidy_title(t):
     t = re.sub(r"\s+", " ", html.unescape(t)).strip(" -–|")
     if t.isupper():
@@ -236,7 +284,8 @@ def main(src, dest, today):
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
                        "city": j["city"], "state": j["state"], "postcode": j["postcode"], "country": "US",
                        "address": f"{j['city']}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
-                       "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label}
+                       "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label,
+                       **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
                 f.write("<description><![CDATA[" + j["description"].replace("]]>", "]]&gt;") + "]]></description></job>\n")
             f.write("</jobs>\n</source>\n")
