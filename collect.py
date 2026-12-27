@@ -157,7 +157,7 @@ def lowes():
         urls += [u for u in locs(get(f"https://talent.lowes.com/us/en/sitemap{n}.xml")) if "/job/" in u]
     part = [u for u in urls if re.search(r"part-time", u, re.I) and not re.search(r"season|intern", u, re.I)]
     print("lowes urls", len(urls), "part-time", len(part), file=sys.stderr)
-    jobs = many(lambda u: from_posting(u, "Lowe's", "lowes"), spread(part, lambda u: u.split("/")[-1], 1100))
+    jobs = many(lambda u: from_posting(u, "Lowe's", "lowes"), spread(part, lambda u: u.split("/")[-1], 2500))
     for j in jobs:
         j["id"] = "lowes-" + re.search(r"/job/([^/]+)", j["url"]).group(1)
     return jobs
@@ -233,7 +233,7 @@ def jacksonhewitt():
             seen[path] = seen.get(path, "") + re.sub(r"<[^>]+>|\s+", " ", text)
     wanted = [p for p, t in seen.items() if re.search(r"experienc|senior|enrolled|cpa|remote", t, re.I)]
     print("jacksonhewitt urls", len(seen), "experienced", len(wanted), file=sys.stderr)
-    return many(lambda p: from_posting(base + p, "Jackson Hewitt", "jacksonhewitt"), wanted[:300])
+    return many(lambda p: from_posting(base + p, "Jackson Hewitt", "jacksonhewitt"), wanted)
 
 
 CAMPUS = re.compile(r"librar|office|admin|event|ground|garden|museum|galler|mail|dining|food|housing|attendant|usher|ticket|guest|"
@@ -249,8 +249,15 @@ def comfortkeepers():
             seen.setdefault(path, re.sub(r"<[^>]+>|\s+", " ", card[:2500]))
     wanted = [p for p, t in seen.items() if re.search(r"caregiver|companion|homemaker", t, re.I)
               and not re.search(r"overnight|live-in|\bRN\b|\bLPN\b", t, re.I)]
+    # The list moves while we page through it, so some open jobs are missed. Ask for the ones we already carry
+    # by name: a closed job answers 404 and drops out.
+    try:
+        with open("feeds/companion-care-jobs.xml", encoding="utf-8") as f:
+            wanted += sorted(set(re.findall(r"comfortkeepers\.jobs(/jobs/[0-9a-f-]{32,36}/)", f.read())) - set(wanted))
+    except FileNotFoundError:
+        pass
     print("comfortkeepers urls", len(seen), "wanted", len(wanted), file=sys.stderr)
-    return many(lambda p: from_posting(base + p, "Comfort Keepers", "comfortkeepers"), wanted[:900])
+    return many(lambda p: from_posting(base + p, "Comfort Keepers", "comfortkeepers"), wanted)
 
 
 CLINICAL = re.compile(r"nurse|patient|clinic|physician|profess|surg|medic|pharm|anesth|therap|postdoc|fellow|intern\b|student|"

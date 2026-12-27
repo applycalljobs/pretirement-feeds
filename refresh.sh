@@ -1,0 +1,20 @@
+#!/bin/bash
+# Collect every employer's jobs again and update feeds/. Changes nothing if a check fails.
+set -euo pipefail
+cd "$(dirname "$0")"
+work=$(mktemp -d)
+mkdir "$work/raw" "$work/feeds"
+cp feeds/*.xml "$work/feeds/"
+
+pids=()
+for s in sci firststudent vail lowes paylocity compass jacksonhewitt comfortkeepers umich newsolutions delawarenorth; do
+    python3 -I collect.py "$s" "$work/raw" 2> "$work/$s.log" &
+    pids+=($!)
+done
+for p in "${pids[@]}"; do wait "$p" || { cat "$work"/*.log; exit 1; }; done
+
+python3 -I build.py "$work/raw" "$work/feeds" "$(date +%F)" > /dev/null
+python3 -I check.py "$work/feeds" | tee "$work/check.txt"
+grep -q "^problems 0 " "$work/check.txt"
+[ "${1:-}" = "--allow-drop" ] || python3 -I drop.py feeds "$work/feeds"
+cp "$work"/feeds/*.xml feeds/

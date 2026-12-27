@@ -10,6 +10,7 @@ import html
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from xml.sax.saxutils import escape
 
@@ -27,7 +28,7 @@ IDEAS = {
     "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
     "part-time-jobs-with-health-insurance": ("Get health cover until 65", 1500, "Sales / Distribution"),
     "companion-care-jobs": ("Be the reason someone stays home", 1000, "Social Services / Nursing"),
-    "school-day-jobs": ("Get your summers back", 800, "Education / Training"),
+    "school-day-jobs": ("Get your summers back", 1000, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
     "part-time-expert-jobs": ("Keep the craft, lose the commute", 200, "Consulting"),
@@ -213,12 +214,21 @@ def idea(j, text):
     return None
 
 
+def listed(folder):
+    """The ids already in the feeds, so a job that is still open keeps its page on the site."""
+    ids = set()
+    for path in glob.glob(f"{folder}/*.xml"):
+        ids |= {i.text for i in ET.parse(path).getroot().iterfind("jobs/job/id")}
+    return ids
+
+
 def main(src, dest, today):
     now, why = dt.date.fromisoformat(today), collections.Counter()
-    picked, seen = collections.defaultdict(list), set()
+    picked, seen, old = collections.defaultdict(list), set(), listed(dest)
     for path in sorted(glob.glob(f"{src}/*.jsonl")):
-        for line in open(path):
-            j = json.loads(line)
+        with open(path) as f:
+            found = [json.loads(line) for line in f]
+        for j in sorted(found, key=lambda j: str(j["id"]) not in old):
             # Emoji can fail to save in some databases, and one bad job could hold up a whole import.
             j["title"] = re.sub(r"[\U00010000-\U0010FFFF]", "", j["title"])
             j["description"] = re.sub(r"[\U00010000-\U0010FFFF]", "", clean(j["description"]))
@@ -257,6 +267,9 @@ def main(src, dest, today):
                 # Each idea page picks its jobs by employer, so an employer must not span two ideas.
                 j["employer"] = "Delaware North Parks and Resorts" if slug == "live-somewhere-new" else "Delaware North Sportservice"
             j["title"], j["kind"] = tidy_title(j["title"]), kind(j, text)
+            if len(j["title"]) > 110:
+                why["title too long"] += 1
+                continue
             if not j["kind"]:
                 why["hours not stated"] += 1
                 continue
@@ -269,9 +282,9 @@ def main(src, dest, today):
             picked[slug].append(j)
     report = {"rejected": dict(why), "feeds": {}}
     for slug, (label, ceiling, field) in IDEAS.items():
-        # Share the page fairly: take employers in turn, newest first, until the ceiling.
+        # Share the page fairly: take employers in turn, jobs already listed first, then newest, until the ceiling.
         by = collections.defaultdict(list)
-        for j in sorted(picked[slug], key=lambda j: j["date"], reverse=True):
+        for j in sorted(picked[slug], key=lambda j: (str(j["id"]) in old, j["date"]), reverse=True):
             by[j["employer"]].append(j)
         jobs = []
         while len(jobs) < ceiling and any(by.values()):
