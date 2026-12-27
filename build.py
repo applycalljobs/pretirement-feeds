@@ -83,7 +83,14 @@ def clean(text):
         out = re.sub(r"<(p|li|ul|ol|strong|b|em|i|h3)>\s*(?:<br>\s*)*</\1>", " ", out)
     out = re.sub(r"<p>\s*(?=<(p|ul|ol|h3)>)", "", out)
     out = re.sub(r"</(p|ul|ol|h3)>\s*(?:</p>\s*)+", r"</\1> ", out)
-    return re.sub(r"\s+", " ", out).strip()
+    out = re.sub(r"\s+", " ", out).strip()
+    # Adverts that type their bullets by hand get a real list, which Google can read.
+    out = re.sub(r"(?:<p>\s*[•·▪]\s*(?:(?!</?p>).)+</p>\s*)+",
+                 lambda m: "<ul>" + re.sub(r"<p>\s*[•·▪]\s*(.+?)</p>\s*", r"<li>\1</li>", m.group(0)) + "</ul>", out)
+    # The site drops the tags when it writes the data Google for Jobs reads, so line breaks must hold the words apart.
+    out = re.sub(r"\s*(</(?:p|li|ul|ol|h3)>|<br>)\s*", r"\1\n", out)
+    # It also escapes "&amp;" a second time. A lone "&" followed by a space is valid and comes out right.
+    return out.replace("&amp; ", "& ").strip()
 
 
 def plain(text):
@@ -146,6 +153,37 @@ def tidy_title(t):
                      for i, w in enumerate(t.split()))
         t = re.sub(r"([(/&-])([a-z])", lambda m: m.group(1) + m.group(2).upper(), t)
     return t
+
+
+ROLE = re.compile(r"\b((?:experienced|companion|in-home|home|senior|weekend|overnight|live-in|CHHA|HHA|PCA|CNA)[ /-]+)*"
+                  r"(caregiver|companion|homemaker|home health aide)", re.I)
+PROMO = re.compile(r"!|\$|\||\b(hiring|needed|wanted|urgent(ly)?|looking for|apply|paid|pay|benefits|reliable|loving|flexible|schedules?|interview)\b", re.I)
+
+
+def job_only(t):
+    """Google wants the job in the title, not the sales pitch, pay or place. Used for home care adverts, where these are common."""
+    m = ROLE.search(t)
+    if not m or not PROMO.search(t):
+        return t
+    role = re.sub(r"\s*/\s*", "/", m.group(0))
+    role = " ".join(w if w.isupper() or "/" in w else "-".join(x[:1].upper() + x[1:].lower() for x in w.split("-")) for w in role.split())
+    if re.search(r"weekend|saturday", t, re.I) and not re.search(r"weekend|day,|weekday", role + t, re.I):
+        role = "Weekend " + role
+    return role
+
+
+def money(x, unit):
+    return f"${x:,.0f}" if unit == "YEAR" or x == int(x) else f"${x:,.2f}"
+
+
+def summary(j, text):
+    """One plain opening line of facts from the advert. The site also uses it as the page's description in Google."""
+    line = f"{j['kind'].replace(' ', '-')} work with {j['employer']} in {j['city']}, {j['state']}"
+    found = pay(text)
+    if found:
+        low, high, unit = found
+        line += f", paying {money(low, unit)}" + (f" to {money(high, unit)}" if high > low else "") + (" an hour" if unit == "HOUR" else " a year")
+    return f"<p>{html.escape(line, quote=False).replace('&amp; ', '& ')}.</p>\n"
 
 
 def kind(j, text):
@@ -279,6 +317,8 @@ def main(src, dest, today):
                 why["repeat of same job in same city"] += 1
                 continue
             seen.add(key)
+            if j["source"] == "comfortkeepers":
+                j["title"] = job_only(j["title"])
             picked[slug].append(j)
     report = {"rejected": dict(why), "feeds": {}}
     for slug, (label, ceiling, field) in IDEAS.items():
@@ -300,7 +340,7 @@ def main(src, dest, today):
                        "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label,
                        **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
-                f.write("<description><![CDATA[" + j["description"].replace("]]>", "]]&gt;") + "]]></description></job>\n")
+                f.write("<description><![CDATA[" + (summary(j, plain(j["description"])) + j["description"]).replace("]]>", "]]&gt;") + "]]></description></job>\n")
             f.write("</jobs>\n</source>\n")
         report["feeds"][slug] = {"jobs": len(jobs), "matched": len(picked[slug]),
                                  "employers": dict(collections.Counter(j["employer"] for j in jobs)),
