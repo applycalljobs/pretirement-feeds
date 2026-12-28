@@ -28,7 +28,7 @@ STATES = dict(zip(
 IDEAS = {
     "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
     "part-time-jobs-with-health-insurance": ("Get health cover until 65", 1500, "Sales / Distribution"),
-    "companion-care-jobs": ("Be the reason someone stays home", 1000, "Social Services / Nursing"),
+    "companion-care-jobs": ("Be the reason someone stays home", 1300, "Social Services / Nursing"),
     "school-day-jobs": ("Get your summers back", 1000, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),

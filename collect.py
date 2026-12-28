@@ -210,9 +210,10 @@ def addus():
     def state(u):
         m = re.search(r"-us-([a-z]{2})-", u) or re.search(r"-([a-z]{2})-[0-9][^/]*/$", u)
         return m.group(1) if m else "zz"
-    companion_first = sorted(urls, key=lambda u: not re.search("companion|homemaker", u))
+    # Most of the 2,500 listings are over a year old, and build.py drops those, so read the newest first.
+    newest = sorted(urls, key=lambda u: -int(re.search(r"/job/(\d+)/", u).group(1)))
     out = []
-    for u in spread(companion_first, state, 260):
+    for u in spread(newest, state, 260):
         time.sleep(2)
         job = from_posting(u, "Addus HomeCare", "addus")
         if job:
