@@ -76,9 +76,12 @@ def zip5(code):
     return m.group(1).zfill(5) if m else ""  # New England ZIPs can arrive without their leading zero
 
 
-def town(city):
-    """First place only: 'Delta/Montrose' can't be found on a map."""
-    return str(city or "").split("/")[0].strip()
+def town(city, state):
+    """The town as the site's map can find it. Boroughs and merged villages come back without a town."""
+    city = str(city or "").split("/")[0].strip()  # 'Delta/Montrose' can't be found on a map
+    if state == "New York" and city in ("Brooklyn", "Bronx", "Queens", "Staten Island", "Manhattan"):
+        return "New York"
+    return "Cahokia Heights" if (city, state) == ("Cahokia", "Illinois") else city
 
 
 def clean(text):
@@ -347,8 +350,8 @@ def main(src, dest, today):
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n<source>\n<jobs>\n')
             for j in jobs:
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
-                       "city": town(j["city"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
-                       "address": f"{town(j['city'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
+                       "city": town(j["city"], j["state"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
+                       "address": f"{town(j['city'], j['state'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
                        "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label,
                        **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
