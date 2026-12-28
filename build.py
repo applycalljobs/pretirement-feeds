@@ -69,6 +69,18 @@ class Clean(HTMLParser):
             self.out.append(escape(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", d)))
 
 
+def zip5(code):
+    """Five-digit ZIP or nothing. The site can't place a ZIP+4, and then leaves the town out of the data Google reads."""
+    code = str(code or "").strip()
+    m = re.fullmatch(r"(\d{4,5})(?:-\d{4})?", code)
+    return m.group(1).zfill(5) if m else ""  # New England ZIPs can arrive without their leading zero
+
+
+def town(city):
+    """First place only: 'Delta/Montrose' can't be found on a map."""
+    return str(city or "").split("/")[0].strip()
+
+
 def clean(text):
     for _ in range(2):
         if re.search(r"&lt;/?(p|div|ul|li|span|br|strong|b)\b", text):
@@ -335,8 +347,8 @@ def main(src, dest, today):
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n<source>\n<jobs>\n')
             for j in jobs:
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
-                       "city": j["city"], "state": j["state"], "postcode": j["postcode"], "country": "US",
-                       "address": f"{j['city']}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
+                       "city": town(j["city"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
+                       "address": f"{town(j['city'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
                        "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label,
                        **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
