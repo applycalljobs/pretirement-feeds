@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pretirement job quiz</title>
+<meta name="claude:search" content="A five-question quiz for people who have finished their career but not finished working. It asks what they always wanted to do, what they never want to do again, hours, health cover and time away, then suggests kinds of work with live job links. One question at a time beside a photo, in navy and white.">
+<meta name="description" content="Five questions about what you want from work now. Then we suggest jobs that fit.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--navy:#0d3269;--ink:#1f2933;--soft:#52606d;--line:#b8c4cf;--pale:#e9eff6;--sun:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;padding:10px max(4vw,16px)}
+header img{height:60px;display:block}
+h1,h2,h3{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em;text-wrap:balance}
+a{color:var(--navy)}
+:focus-visible{outline:3px solid #d97706;outline-offset:3px}
+h1:focus,h2:focus{outline:0}
+
+.ask{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);min-height:calc(100vh - 80px)}
+.ask>img{width:100%;height:100%;object-fit:cover;position:sticky;top:0;max-height:100vh}
+.card{padding:clamp(22px,4vw,56px) max(5vw,16px);max-width:900px}
+.steps{display:flex;gap:6px;margin:0 0 10px;padding:0}
+.steps i{flex:1;height:6px;border-radius:3px;background:#d5dde5}.steps i.on{background:var(--navy)}
+.count{color:var(--soft);font-size:16px;margin:0 0 20px}
+.card h1{font-size:clamp(34px,4.4vw,52px)}
+.hint{color:var(--soft);margin:10px 0 20px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:10px}
+fieldset label{display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 14px;border:2px solid var(--line);border-radius:6px;cursor:pointer;line-height:1.3}
+fieldset label:hover{border-color:var(--navy)}
+fieldset label:has(:checked){border-color:var(--navy);background:var(--pale)}
+fieldset label:has(:focus-visible){outline:3px solid #d97706;outline-offset:2px}
+fieldset input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy)}
+fieldset input:focus-visible{outline:0}
+.field{display:block;margin-top:22px;font-weight:600}
+.field small{display:block;font-weight:400;color:var(--soft);font-size:16px}
+.field input,.field select{display:block;width:100%;margin-top:8px;min-height:52px;padding:10px 14px;font:inherit;font-weight:400;color:inherit;background:#fff;border:2px solid var(--line);border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 26px;font:600 18px/1.25 Inter,system-ui,sans-serif;border:2px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;text-decoration:none;cursor:pointer}
+.btn.line{background:#fff;color:var(--navy)}
+.btn:hover{background:#0a2650;color:#fff}
+.note{color:var(--soft);font-size:16px;margin:22px 0 0;max-width:60ch}
+#need{color:#a61b1b;font-weight:600;margin:16px 0 0}#need:empty{display:none}
+
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--navy);color:#fff}
+.top>img{width:100%;height:100%;min-height:340px;object-fit:cover}
+.top>div{padding:clamp(24px,4vw,60px) max(4vw,16px)}
+.top h1{font-size:clamp(40px,5vw,66px);margin:6px 0 14px}
+.top p{margin:0 0 14px;max-width:56ch}
+.top .btn{background:var(--sun);border-color:var(--sun);color:#1b2430}.top .btn:hover{background:#fff;border-color:#fff}
+.top .btn.line{background:transparent;color:#fff;border-color:#fff}.top .btn.line:hover{background:#fff;color:var(--navy)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.band>*{max-width:1160px;margin-inline:auto}
+.band h2{font-size:clamp(30px,3.4vw,42px);margin-bottom:16px}
+.pale{background:var(--pale)}
+.jobs{list-style:none;padding:0;border-top:2px solid var(--navy)}
+.jobs li{border-bottom:1px solid var(--line)}
+.jobs a{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,3fr) minmax(0,2fr);gap:4px 20px;padding:14px 4px;text-decoration:none;color:var(--ink)}
+.jobs a:hover{background:var(--pale)}
+.jobs b{color:var(--navy);text-decoration:underline;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px}
+.two img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.two h3{font-size:30px;margin:16px 0 8px}
+.two p{margin:0 0 12px}
+.two ul{padding-left:20px;margin:0 0 14px}
+.links a{display:inline-block;margin:0 22px 6px 0;padding:8px 0;font-weight:600}
+.saved{font-size:16px;overflow-wrap:anywhere}
+.saved dt{font-weight:600}.saved dd{margin:0 0 8px}
+footer{padding:24px max(5vw,16px);color:var(--soft);font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ header img{height:48px}
+ .ask{display:block;min-height:0}.ask>img{position:static;height:130px}
+ .top{display:block}.top>img{height:220px;min-height:0;display:block}
+ .jobs a{display:block}.jobs span{display:block}
+ .row .btn{flex:1 1 auto}
+}
+</style>
+</head>
+<body>
+<header><a href="https://www.pretirement.jobs/"><img src="img/logo.png" alt="Pretirement.jobs home" width="72" height="60"></a></header>
+<main id="app"><div class="card"><h1>What work would suit you now?</h1><p>Five questions about what you want, then jobs that fit.</p></div></main>
+<footer>We save your answers without your name, so we know which jobs and articles to add next. Suggestions are a starting point. Check each job ad for the details.</footer>
+<script src="match.js"></script>
+<script>
+{
+// Where answers go. Fill in from the Google Form: its address ending in /formResponse, and the entry number of each question.
+const FORM = { url: "", entry: { wishes: "", words: "", never: "", hours: "", cover: "", away: "", state: "", suggested: "", missing: "" } };
+
+const STATES = "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming".split(",");
+const STEPS = [
+  { key: "wishes", list: WISHES, many: true, img: "live-somewhere-new", q: "What did I always say I’d do if I had the time?", hint: "Pick as many as you like, or use your own words." },
+  { key: "never", list: NEVER, many: true, img: "part-time-expert-jobs", q: "What do I never want to do at work again?", hint: "Pick any that apply. We’ll steer you away from them." },
+  { key: "hours", list: HOURS, img: "ballpark-and-arena-jobs", q: "How many hours would feel good, rather than possible?", hint: "Go with your first answer." },
+  { key: "cover", list: COVER, img: "part-time-jobs-with-health-insurance", q: "Do I need health cover before Medicare at 65?", hint: "Some part-time jobs offer it, and that changes what we suggest." },
+  { key: "away", list: AWAY, img: "work-camping-jobs", q: "Would I go somewhere else for a few months?", hint: "Seasonal jobs can come with a room or a place to park." },
+];
+const blank = () => ({ step: 0, wishes: [], words: "", never: [], hours: "", cover: "", away: "", state: "", sent: false });
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let a = blank(), jobs = null;
+// Kept in this tab, so Back from a job ad returns to the results.
+try { a = { ...a, ...JSON.parse(sessionStorage.getItem("quiz") || "{}") }; } catch {}
+const keep = () => { try { sessionStorage.setItem("quiz", JSON.stringify(a)); } catch {} };
+
+const loading = fetch("jobs.json").then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => {
+  const today = new Date().toLocaleDateString("en-CA");
+  return d.rows.map(r => Object.fromEntries(d.fields.map((f, i) => [f, r[i]]))).filter(j => !j.closes || j.closes >= today);
+});
+loading.catch(() => {});
+
+function ask() {
+  const s = STEPS[a.step], on = id => s.many ? a[s.key].includes(id) : a[s.key] === id;
+  app.innerHTML = `<form class="ask"><img src="img/${s.img}.jpg" alt=""><div class="card">
+    <div class="steps" aria-hidden="true">${STEPS.map((_, i) => `<i${i <= a.step ? ' class="on"' : ""}></i>`).join("")}</div>
+    <p class="count">Question ${a.step + 1} of ${STEPS.length}</p>
+    <h1 id="q" tabindex="-1">${s.q}</h1><p class="hint" id="hint">${s.hint}</p>
+    <fieldset aria-labelledby="q" aria-describedby="hint">${s.list.map(o => `<label><input id="${s.key}-${o.id}" type="${s.many ? "checkbox" : "radio"}" name="${s.key}" value="${o.id}"${on(o.id) ? " checked" : ""}>${o.label}</label>`).join("")}</fieldset>
+    ${s.key === "wishes" ? `<label class="field">Something else<small>Please leave out names and contact details.</small><input id="words" maxlength="200" autocomplete="off" value="${esc(a.words)}"></label>` : ""}
+    ${s.key === "away" ? `<label class="field">Which state is home?<small>So we can show jobs near you. You can skip this.</small><select id="state"><option value="">Anywhere in the US</option>${STATES.map(x => `<option${x === a.state ? " selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}
+    <p id="need" role="alert"></p>
+    <div class="row">${a.step ? '<button type="button" class="btn line" id="back">Back</button>' : ""}<button class="btn">${a.step < STEPS.length - 1 ? "Next" : "See what fits"}</button></div>
+  </div></form>`;
+  const form = app.querySelector("form");
+  const read = () => {
+    const v = [...form.querySelectorAll("fieldset :checked")].map(i => i.value);
+    a[s.key] = s.many ? v : v[0] || "";
+    if (form.words) a.words = form.words.value;
+    if (form.state) a.state = form.state.value;
+    keep();
+  };
+  form.oninput = () => { read(); form.querySelector("#need").textContent = ""; };
+  form.onsubmit = e => {
+    e.preventDefault(); read();
+    if (s.key === "wishes" && !a.wishes.length && !a.words.trim()) return form.querySelector("#need").textContent = "Pick one, or tell us in your own words.";
+    if (!s.many && !a[s.key]) return form.querySelector("#need").textContent = "Pick the closest answer.";
+    go(a.step + 1);
+  };
+  const back = form.querySelector("#back");
+  if (back) back.onclick = () => { read(); go(a.step - 1); };
+}
+
+// Why this area came up, in the person's own answers.
+function why(key, r) {
+  const said = [];
+  const w = r.wishes.filter(x => x.areas[key] > 1).sort((x, y) => y.areas[key] - x.areas[key])[0];
+  if (w) said.push(`you’d like to ${{ knowhow: "use what you know, without the old job", arts: "do something with music, theater or art", rv: "travel in an RV" }[w.id] || w.label[0].toLowerCase() + w.label.slice(1).replace(/\bmy\b/g, "your")}`);
+  if (pick(AWAY, a.away)?.areas[key] > 0) said.push({ season: "you’d go away for a season", rv: "you’d bring your RV", maybe: "you might go away for the right place" }[a.away]);
+  if (a.cover === "yes" && pick(COVER, "yes").areas[key] > 0) said.push("you need health cover before 65");
+  if (pick(HOURS, a.hours)?.areas[key] > 0) said.push({ few: "a day or two a week feels right", half: "around 20 hours feels right", most: "you want 30 hours or more", season: "you’d work a season and then stop" }[a.hours]);
+  const l = said.slice(0, 3);
+  return l.length ? `We picked this because ${l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l.at(-1) : l[0]}.` : "This is the closest thing we have to your answers.";
+}
+
+const away = key => (key === "live" || key === "rv") && a.away !== "no";
+const near = key => a.state && !away(key) ? a.state : "";
+
+function result() {
+  if (!jobs) {
+    app.innerHTML = `<div class="card"><h1 id="q" tabindex="-1">Finding jobs that fit…</h1></div>`;
+    loading.then(j => { jobs = j; result(); }, () => { jobs = []; result(); });
+    return;
+  }
+  const r = match(a, jobs), [m, ...more] = r.areas, x = AREAS[m.key];
+  const row = j => `<li><a href="${esc(jobLink(j))}"><b>${esc(j.title)}</b><span>${esc(j.employer)}, ${esc(j.city)}, ${esc(j.state)}</span><span>${esc(j.pay || "Pay not in the ad")}</span></a></li>`;
+  const seeAll = k => { const l = listLink(k.all, near(k.key) || (k.key === "rv" ? "Wyoming" : "")); return l && { ...l, text: `See ${l.employer} jobs${near(k.key) ? " in " + near(k.key) : ""}` }; };
+  const all = seeAll(m), list = sample(m, 5);
+  const none = k => near(k.key) ? `We have no jobs like this in ${esc(near(k.key))} that fit your answers right now.` : jobs.length ? "We have no jobs like this that fit your answers right now." : "We couldn’t load the job list.";
+  const gaps = r.gaps.length > 1 ? r.gaps.slice(0, -1).join(", ") + " and " + r.gaps.at(-1) : r.gaps[0];
+  app.innerHTML = `
+  <section class="top"><img src="img/${x.slug}.jpg" alt=""><div>
+    <p>Your best fit</p><h1 id="q" tabindex="-1">${x.name}</h1>
+    <p>${x.what}</p><p>${why(m.key, r)}</p><p><strong>Know before you go:</strong> ${x.catch}</p>
+    <div class="row">${all ? `<a class="btn" href="${esc(all.url)}">${esc(all.text)}</a>` : ""}<a class="btn line" href="${SITE}/${x.slug}">What the work is like</a></div>
+  </div></section>
+  <section class="band"><h2>${list.length ? `Jobs to look at${near(m.key) ? " in " + esc(near(m.key)) : ""}` : "Openings change every week"}</h2>
+    ${list.length ? `<ul class="jobs">${list.map(row).join("")}</ul>` : `<p>${none(m)} <a href="${SITE}/${x.slug}">See where the jobs are</a>.</p>`}
+    <p class="links"><a href="${SITE}${x.read[1]}">Read: ${x.read[0]}</a></p></section>
+  ${r.gaps.length || r.unknown ? `<section class="band pale gap"><h2>What we don’t have yet</h2><p>${r.gaps.length ? `You’re also interested in ${gaps}. We don’t have much for that yet.` : `You told us “${esc(a.words.trim())}”, and we don’t have a match for that yet.`} Answers like yours help us choose what to add.</p></section>` : ""}
+  ${more.length ? `<section class="band"><h2>Also worth a look</h2><div class="two">${more.map(k => { const y = AREAS[k.key], l = seeAll(k), s = sample(k, 3); return `<article><img src="img/${y.slug}.jpg" alt="" loading="lazy"><h3>${y.name}</h3><p>${y.what}</p><p>${why(k.key, r)}</p>${s.length ? `<ul>${s.map(j => `<li><a href="${esc(jobLink(j))}">${esc(j.title)}</a>, ${esc(j.city)}, ${esc(j.state)}</li>`).join("")}</ul>` : `<p>${none(k)}</p>`}<p class="links"><a href="${SITE}/${y.slug}">What the work is like</a>${l ? `<a href="${esc(l.url)}">${esc(l.text)}</a>` : ""}</p></article>`; }).join("")}</div></section>` : ""}
+  <section class="band pale"><h2>Before you decide</h2><p>${a.cover === "yes" || a.cover === "unsure" ? `Ask each employer how many hours you need for health cover and when it starts. <a href="${SITE}${AREAS.health.read[1]}">See what to ask</a>. ` : ""}If you take Social Security before your full retirement age, earning over a limit reduces your payments for now. <a href="${SITE}${AREAS.expert.read[1]}">See the 2027 limit</a>.</p>
+    <div class="row"><button class="btn line" id="change">Change my answers</button><button class="btn line" id="again">Start again</button><a href="${SITE}/jobs">Browse every job</a></div></section>
+  ${FORM.url ? "" : `<section class="band saved"><h2>Preview only: what we’d save</h2><p>Visitors won’t see this. Nothing is being saved yet.</p><dl>${Object.entries(record(a, r)).filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>`}`;
+  app.querySelector("#change").onclick = () => go(0);
+  app.querySelector("#again").onclick = () => { a = blank(); go(0); };
+  send(record(a, r));
+  focus();
+}
+
+function send(rec) {
+  if (!FORM.url || a.sent) return;
+  a.sent = true; keep();
+  const body = new URLSearchParams();
+  for (const k in rec) body.set("entry." + FORM.entry[k], rec[k]);
+  fetch(FORM.url, { method: "POST", mode: "no-cors", keepalive: true, body }).catch(() => {});
+}
+
+const focus = () => app.querySelector("#q")?.focus({ preventScroll: true });
+function go(step) { a.step = step; keep(); show(); scrollTo(0, 0); focus(); }
+const show = () => a.step < STEPS.length ? ask() : result();
+show();
+}
+</script>
+</body>
+</html>

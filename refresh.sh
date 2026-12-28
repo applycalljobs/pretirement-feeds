@@ -18,3 +18,4 @@ python3 -I check.py "$work/feeds" | tee "$work/check.txt"
 grep -q "^problems 0 " "$work/check.txt"
 [ "${1:-}" = "--allow-drop" ] || python3 -I drop.py feeds "$work/feeds"
 cp "$work"/feeds/*.xml feeds/
+python3 -I quiz/build_jobs.py feeds quiz/jobs.json "$(date +%F)"
