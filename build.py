@@ -78,10 +78,8 @@ def zip5(code):
 
 
 def town(city, state):
-    """The town as the site's map can find it. Boroughs and merged villages come back without a town."""
+    """The town as the site's map can find it."""
     city = str(city or "").split("/")[0].strip()  # 'Delta/Montrose' can't be found on a map
-    if state == "New York" and city in ("Brooklyn", "Bronx", "Queens", "Staten Island", "Manhattan"):
-        return "New York"
     return "Cahokia Heights" if (city, state) == ("Cahokia", "Illinois") else city
 
 
