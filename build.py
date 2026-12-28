@@ -41,7 +41,6 @@ TABLES, OFFICE = "Tourism / Hospitality / Leisure", "Administration / Customer S
 BY_TITLE = [  # the site's field for work that isn't its section's usual one; first match wins
     (r"faculty|instructor|adjunct|lecturer|tutor|teacher", "Education / Training"),
     (r"\bnurse\b|\b(RN|LPN|LVN)\b", "Social Services / Nursing"),
-    (r"garden|greenhouse|horticult|groundskeeper", "Public Services"),
 ]
 SEWING = "Sales / Distribution"  # David's Bridal files its sewing jobs under retail; the site has no trade field in use
 
