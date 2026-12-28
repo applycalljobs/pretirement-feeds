@@ -90,17 +90,17 @@ footer{padding:24px max(5vw,16px);color:var(--soft);font-size:16px}
 <script>
 {
 // Where answers go. Fill in from the Google Form: its address ending in /formResponse, and the entry number of each question.
-const FORM = { url: "", entry: { wishes: "", words: "", never: "", hours: "", cover: "", away: "", state: "", suggested: "", missing: "" } };
+const FORM = { url: "", entry: { wishes: "", words: "", never: "", neverWords: "", hours: "", cover: "", away: "", state: "", suggested: "", missing: "" } };
 
 const STATES = "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming".split(",");
 const STEPS = [
-  { key: "wishes", list: WISHES, many: true, img: "live-somewhere-new", q: "What did I always say I’d do if I had the time?", hint: "Pick as many as you like, or use your own words." },
-  { key: "never", list: NEVER, many: true, img: "part-time-expert-jobs", q: "What do I never want to do at work again?", hint: "Pick any that apply. We’ll steer you away from them." },
+  { key: "wishes", list: WISHES, many: true, own: "words", other: "Something else", img: "live-somewhere-new", q: "What did I always say I’d do if I had the time?", hint: "Pick as many as you like, or use your own words." },
+  { key: "never", list: NEVER, many: true, own: "neverWords", other: "Other", img: "part-time-expert-jobs", q: "What do I never want to do at work again?", hint: "Pick any that apply. We’ll steer you away from them." },
   { key: "hours", list: HOURS, img: "ballpark-and-arena-jobs", q: "How many hours would feel good, rather than possible?", hint: "Go with your first answer." },
   { key: "cover", list: COVER, img: "part-time-jobs-with-health-insurance", q: "Do I need health cover before Medicare at 65?", hint: "Some part-time jobs offer it, and that changes what we suggest." },
   { key: "away", list: AWAY, img: "work-camping-jobs", q: "Would I go somewhere else for a few months?", hint: "Seasonal jobs can come with a room or a place to park." },
 ];
-const blank = () => ({ step: 0, wishes: [], words: "", never: [], hours: "", cover: "", away: "", state: "", sent: false });
+const blank = () => ({ step: 0, wishes: [], words: "", never: [], neverWords: "", hours: "", cover: "", away: "", state: "", sent: false });
 const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let a = blank(), jobs = null;
@@ -121,7 +121,7 @@ function ask() {
     <p class="count">Question ${a.step + 1} of ${STEPS.length}</p>
     <h1 id="q" tabindex="-1">${s.q}</h1><p class="hint" id="hint">${s.hint}</p>
     <fieldset aria-labelledby="q" aria-describedby="hint">${s.list.map(o => `<label><input id="${s.key}-${o.id}" type="${s.many ? "checkbox" : "radio"}" name="${s.key}" value="${o.id}"${on(o.id) ? " checked" : ""}>${o.label}</label>`).join("")}</fieldset>
-    ${s.key === "wishes" ? `<label class="field">Something else<small>Please leave out names and contact details.</small><input id="words" maxlength="200" autocomplete="off" value="${esc(a.words)}"></label>` : ""}
+    ${s.own ? `<label class="field">${s.other}<small>Please leave out names and contact details.</small><input id="${s.own}" maxlength="200" autocomplete="off" value="${esc(a[s.own])}"></label>` : ""}
     ${s.key === "away" ? `<label class="field">Which state is home?<small>So we can show jobs near you. You can skip this.</small><select id="state"><option value="">Anywhere in the US</option>${STATES.map(x => `<option${x === a.state ? " selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}
     <p id="need" role="alert"></p>
     <div class="row">${a.step ? '<button type="button" class="btn line" id="back">Back</button>' : ""}<button class="btn">${a.step < STEPS.length - 1 ? "Next" : "See what fits"}</button></div>
@@ -130,7 +130,7 @@ function ask() {
   const read = () => {
     const v = [...form.querySelectorAll("fieldset :checked")].map(i => i.value);
     a[s.key] = s.many ? v : v[0] || "";
-    if (form.words) a.words = form.words.value;
+    if (s.own) a[s.own] = form[s.own].value;
     if (form.state) a.state = form.state.value;
     keep();
   };

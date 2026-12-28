@@ -25,14 +25,14 @@ const WISHES = [
 ];
 
 const NEVER = [
-  { id: "desk", label: "Sit at a desk all day", areas: { campus: -3, expert: -4, school: 1, ballpark: 1, care: 1 } },
-  { id: "manage", label: "Manage people", areas: {}, skip: "supervis|manager|\\blead\\b|director|foreman|head " },
-  { id: "sell", label: "Sell things", areas: { health: -4 }, skip: "sales|cashier|bartender" },
-  { id: "public", label: "Deal with the public", areas: { ballpark: -5, health: -3, funeral: -2, live: -1, school: -1 }, skip: "cashier|guest|sales|bartender|front desk|host" },
-  { id: "feet", label: "Stand all day or lift heavy things", areas: { health: -4, ballpark: -4, live: -2, funeral: -1, expert: 1, campus: 1 }, skip: "warehouse|stocker|receiver|merchandis|crew|dishwash" },
-  { id: "early", label: "Start early", areas: { school: -5 }, skip: "breakfast|bak" },
-  { id: "nights", label: "Work nights and weekends", areas: { ballpark: -6, live: -2, rv: -1, health: -1, funeral: -1, school: 2 }, skip: "overnight|night|weekend|bartender" },
-  { id: "commute", label: "Commute a long way", areas: { live: 1, rv: 1 } },
+  { id: "desk", label: "Sit at a desk all day", words: "desk desks computer computers screen screens spreadsheet spreadsheets office", areas: { campus: -3, expert: -4, school: 1, ballpark: 1, care: 1 } },
+  { id: "manage", label: "Manage people", words: "manage managing manager supervise supervising staff", areas: {}, skip: "supervis|manager|\\blead\\b|director|foreman|head " },
+  { id: "sell", label: "Sell things", words: "sell selling sales targets", areas: { health: -4 }, skip: "sales|cashier|bartender" },
+  { id: "public", label: "Deal with the public", words: "public customers customer", areas: { ballpark: -5, health: -3, funeral: -2, live: -1, school: -1 }, skip: "cashier|guest|sales|bartender|front desk|host" },
+  { id: "feet", label: "Stand all day or lift heavy things", words: "stand standing lift lifting heavy feet", areas: { health: -4, ballpark: -4, live: -2, funeral: -1, expert: 1, campus: 1 }, skip: "warehouse|stocker|receiver|merchandis|crew|dishwash" },
+  { id: "early", label: "Start early", words: "early mornings dawn", areas: { school: -5 }, skip: "breakfast|bak" },
+  { id: "nights", label: "Work nights and weekends", words: "night nights evening evenings weekend weekends", areas: { ballpark: -6, live: -2, rv: -1, health: -1, funeral: -1, school: 2 }, skip: "overnight|night|weekend|bartender" },
+  { id: "commute", label: "Commute a long way", words: "commute commuting traffic", areas: { live: 1, rv: 1 } },
 ];
 
 const HOURS = [
@@ -71,16 +71,22 @@ const AREAS = {
 const pick = (list, id) => list.find(x => x.id === id);
 
 // Which subjects someone's own words touch on.
+const mentions = (list, text) => {
+  const said = new Set(((text || "").toLowerCase().match(/[a-z][a-z-]*/g) || []));
+  return list.filter(w => w.words.split(" ").some(x => said.has(x)));
+};
+// Everything to steer away from: the boxes ticked, plus any their own words name.
+const avoid = a => [...new Set([...a.never.map(id => pick(NEVER, id)), ...mentions(NEVER, a.neverWords)])];
+
 function readWords(text) {
-  const said = new Set((text.toLowerCase().match(/[a-z][a-z-]*/g) || []));
-  const strong = WISHES.filter(w => w.words.split(" ").some(x => said.has(x)));
+  const strong = mentions(WISHES, text);
   // "help people" turns up in all sorts of sentences, so it counts only when nothing more exact does.
   return strong.length > 1 ? strong.filter(w => w.id !== "hard") : strong;
 }
 
 function jobsFor(key, a, jobs) {
   const area = AREAS[key], away = (key === "live" || key === "rv") && a.away !== "no";
-  const skip = a.never.map(id => pick(NEVER, id).skip).filter(Boolean).join("|");
+  const skip = avoid(a).map(n => n.skip).filter(Boolean).join("|");
   const no = skip && new RegExp(skip, "i");
   const here = jobs.filter(j => j.area === (area.feed || area.slug) && (key !== "rv" || j.rv) && (away || !a.state || j.state === a.state));
   const part = pick(HOURS, a.hours)?.part;
@@ -95,7 +101,7 @@ function match(a, jobs) {
   const score = Object.fromEntries(Object.keys(AREAS).map(k => [k, 0]));
   const add = areas => { for (const k in areas) score[k] += areas[k]; };
   wishes.forEach(w => add(w.areas));
-  a.never.forEach(id => add(pick(NEVER, id).areas));
+  avoid(a).forEach(n => add(n.areas));
   for (const [list, id] of [[HOURS, a.hours], [COVER, a.cover], [AWAY, a.away]]) if (id) add(pick(list, id).areas);
 
   // An RV site is no use without an RV.
@@ -141,7 +147,7 @@ function listLink(jobs, state) {
 // What gets saved: choices only, no name, email or address.
 const record = (a, r) => ({
   wishes: a.wishes.map(id => pick(WISHES, id).label).join("; "), words: (a.words || "").trim().slice(0, 300),
-  never: a.never.map(id => pick(NEVER, id).label).join("; "),
+  never: a.never.map(id => pick(NEVER, id).label).join("; "), neverWords: (a.neverWords || "").trim().slice(0, 300),
   hours: pick(HOURS, a.hours)?.label || "", cover: pick(COVER, a.cover)?.label || "", away: pick(AWAY, a.away)?.label || "",
   state: a.state, suggested: r.areas.map(m => AREAS[m.key].name).join("; "),
   missing: [...r.gaps, ...(r.unknown ? ["not recognised, read their words"] : [])].join("; "),
