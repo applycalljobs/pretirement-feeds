@@ -3,7 +3,7 @@
 Usage: python3 -I collect.py <source> <output folder>
 Sources: sci firststudent vail starbucks lowes paylocity aramark
          addus compass jacksonhewitt comfortkeepers umich newsolutions
-         delawarenorth
+         delawarenorth davidsbridal wegmans colorado umasslowell
 Writes <output folder>/<source>.jsonl, one normalised job per line.
 Follows each site's robots.txt (checked 23 Dec 2026), including the crawl delays asked for
 by Aramark (10 seconds) and Addus (2 seconds).
@@ -12,6 +12,7 @@ import collections
 import concurrent.futures as cf
 import gzip
 import html
+import http.client
 import json
 import re
 import sys
@@ -43,7 +44,7 @@ def get(url, body=None, tries=3):
             if e.code in (403, 404, 410):
                 return None
             time.sleep(5 * (attempt + 1))
-        except OSError:
+        except (OSError, http.client.HTTPException):
             time.sleep(5 * (attempt + 1))
     return None
 
@@ -63,8 +64,8 @@ def posting(page):
     return None
 
 
-def from_posting(url, employer, source):
-    page = get(url)
+def from_posting(url, employer, source, page=None):
+    page = page or get(url)
     d = posting(page)
     if not d:
         return None
@@ -164,16 +165,25 @@ def lowes():
 
 
 def paylocity():
-    out = []
-    boards = [("Ofland Escalante", "232a6eb1-559b-4a2f-8156-623e9a6a5e7d/Ofland-Escalante"),
-              ("Core Transit", "84b94097-4c70-4a9a-ac35-40d1c86db101/Eagle-Valley-Transportation-Authority")]
-    for employer, path in boards:
+    """Small employers on Paylocity: (name, board, which titles to take)."""
+    boards = [
+        ("Ofland Escalante", "232a6eb1-559b-4a2f-8156-623e9a6a5e7d/Ofland-Escalante", ""),
+        ("Core Transit", "84b94097-4c70-4a9a-ac35-40d1c86db101/Eagle-Valley-Transportation-Authority", ""),
+        ("Security National", "9a4020ea-da6d-42ca-b6cc-969357f7c2f6/Security-National-Financial-Corporation", r"funeral (assistant|home transport)"),
+        ("Fairmount Memorial Association", "45c1379d-572d-4f22-8ebc-d63525dd4604/Fairmount-Memorial-Association", r"funeral|usher"),
+        ("Best Cleaners", "2046ec26-e176-4198-8af4-99fc5cc3bb67/Best-Cleaners", r"tailor|seamst"),
+    ]
+    wanted = []
+    for employer, path, titles in boards:
         page = get("https://recruiting.paylocity.com/recruiting/jobs/All/" + path) or ""
-        for jid in sorted(set(re.findall(r'"JobId":(\d+)', page))):
-            job = from_posting(f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{jid}", employer, "paylocity")
-            if job:
-                out.append(job)
-    return out
+        found = re.findall(r'"JobId":(\d+),"JobTitle":"([^"]*)".{0,200}?"PublishedDate":"(\d{4}-\d\d-\d\d)', page)
+        wanted += [(employer, jid, date) for jid, title, date in sorted(set(found)) if re.search(titles, title, re.I)]
+    print("paylocity urls", len(wanted), file=sys.stderr)
+
+    def one(w):
+        job = from_posting(f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{w[1]}", w[0], "paylocity")
+        return job and {**job, "date": w[2]}  # the board shows when the employer last published it
+    return many(one, wanted)
 
 
 def aramark():
@@ -330,6 +340,120 @@ def delawarenorth():
     return list(out.values())
 
 
+def plain(page):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).strip()
+
+
+def day(text, pattern):
+    try:
+        return time.strftime("%Y-%m-%d", time.strptime(text.strip(), pattern))
+    except (AttributeError, ValueError):
+        return ""
+
+
+def davidsbridal():
+    """Sewing jobs. The adverts carry no posting date, so it stays empty."""
+    urls = [u for u in locs(get("https://jobs.davidsbridal.com/sitemap.xml"))
+            if re.search(r"/details/\d+/[^/]*(seamstress|alterations-(sewing|specialist)|tailor)", u, re.I)]
+    print("davidsbridal urls", len(urls), file=sys.stderr)
+
+    def one(url):
+        page = get(url) or ""
+        title = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
+        place = re.search(r">Location</dt>\s*<dd[^>]*>\s*([A-Z]{2}) - ([^<]+)</dd>", page)
+        body = re.search(r"Back to results</a>(.*?)<a href=\"[^\"]*/apply\"", page, re.S)
+        if not (title and place and body):
+            return None
+        return {
+            "source": "davidsbridal", "id": "davidsbridal-" + url.split("/details/")[1].split("/")[0],
+            "title": plain(title.group(1)), "employer": "David's Bridal", "url": url, "description": body.group(1),
+            "city": html.unescape(place.group(2)).strip(), "state": place.group(1), "postcode": "", "country": "",
+            "date": "", "expires": "", "type": None, "salary": None,
+        }
+    return many(one, urls)
+
+
+def wegmans():
+    urls = [u for u in locs(get("https://jobs.wegmans.com/sitemap.xml")) if "/job/" in u]
+    wanted = [u for u in urls if not re.search(r"overnight|manager|supervisor|mechanic|technician|driver|intern|security|part-time-jobs", u)]
+    print("wegmans urls", len(urls), "wanted", len(wanted), file=sys.stderr)
+
+    def one(url):
+        page = get(url)
+        job = from_posting(url, "Wegmans", "wegmans", page)
+        pay = re.search(r"<dt>(?:Starting )?Pay</dt>\s*<dd>\s*(\$[\d.]+(?: - \$[\d.]+)?) / hour", page or "")
+        if job and pay:  # shown beside the advert, not in its text
+            job["description"] = f"<p>Starting pay: {pay.group(1).replace(' - ', ' to ')} per hour</p>" + job["description"]
+        if job:
+            job["title"] = re.sub(r"\s*[-–]?\s*\$.*", "", job["title"])
+        return job
+    return many(one, wanted)
+
+
+ACADEMIC = re.compile(CLINICAL.pattern + r"|faculty|post ?doc|scientist|lectur|coach|director|manager|dean|chair|scholar", re.I)
+
+
+def colorado():
+    base, urls = "https://jobs.colorado.edu/jobs/SearchJobs/?jobOffset=", []
+    for offset in range(0, 500, 25):
+        found = re.findall(r'href="(https://jobs\.colorado\.edu/jobs/JobDetail/[^"?]+/\d+)"', get(base + str(offset)) or "")
+        if not set(found) - set(urls):
+            break
+        urls += found
+    urls = list(dict.fromkeys(urls))
+    wanted = [u for u in urls if not ACADEMIC.search(u.split("/")[-2].replace("-", " "))]
+    print("colorado urls", len(urls), "wanted", len(wanted), file=sys.stderr)
+
+    def one(url):
+        page = get(url) or ""
+        facts = {plain(k).rstrip(":"): plain(v) for k, v in
+                 re.findall(r'fieldSetLabel">(.*?)</p>\s*<div class="fieldSetValue"[^>]*>(.*?)</div>', page, re.S)}
+        title = re.search(r"<title>\s*(.*?)\s*</title>", page, re.S)
+        parts = re.findall(r'accordion__header">(.*?)</h3>\s*<div itemprop="description"[^>]*>(.*?)(?=<div class="js-accordion__panel|</section|<footer)', page, re.S)
+        if not (title and parts) or "Temporary" in facts.get("Employment Type", ""):
+            return None
+        return {
+            "source": "colorado", "id": "colorado-" + url.split("/")[-1], "title": plain(title.group(1)),
+            "employer": "University of Colorado Boulder", "url": url,
+            "description": "".join(f"<h3>{plain(h)}</h3>{b}" for h, b in parts if "Contact" not in plain(h)),
+            "city": facts.get("City", ""), "state": facts.get("State", ""), "postcode": "", "country": "US",
+            "date": day(facts.get("Date Posted"), "%d-%b-%Y"), "expires": day(facts.get("Posting Close Date"), "%d-%b-%Y"),
+            "type": facts.get("Schedule", ""), "salary": None,
+        }
+    return many(one, wanted)
+
+
+def umasslowell():
+    base, paths = "https://explorejobs.uml.edu", []
+    for n in range(1, 20):
+        found = re.findall(r'href="(/en-us/job/\d+/[^"]*)"', get(f"{base}/en-us/listing/?page={n}&page-items=20") or "")
+        if not set(found) - set(paths):
+            break
+        paths += found
+    paths = list(dict.fromkeys(paths))
+    wanted = [p for p in paths if not ACADEMIC.search(p.split("/")[-1].replace("-", " ")) and "temporary" not in p]
+    print("umasslowell urls", len(paths), "wanted", len(wanted), file=sys.stderr)
+
+    def one(path):
+        page = get(base + path) or ""
+        title = re.search(r"<h2[^>]*>(.*?)</h2>", page[max(page.find('id="job-content"'), 0):], re.S)
+        body = re.search(r'<div id="job-details">(.*?)<div id="job-mail"', page, re.S)
+        head = plain(page[max(page.find('id="job-content"'), 0):page.find('<div id="job-details">')])
+        # Free classes go to benefited staff only.
+        if not (title and body and re.search(r"Benefit Status: Benefited", head) and "UMass Lowell" in head):
+            return None
+        opened = re.search(r"Applications Open: (\w{3} \d{1,2} \d{4})", head)
+        closes = re.search(r"Applications Close: (\w{3} \d{1,2} \d{4})", head)
+        kind = re.search(r"Position type: .{0,40}?(Full|Part) Time", head)
+        return {
+            "source": "umasslowell", "id": "umasslowell-" + path.split("/")[3], "title": plain(title.group(1)),
+            "employer": "UMass Lowell", "url": base + path, "description": body.group(1).split("Back to search results")[0], "city": "Lowell",
+            "state": "MA", "postcode": "", "country": "US", "date": day(opened and opened.group(1), "%b %d %Y"),
+            "expires": day(closes and closes.group(1), "%b %d %Y"), "type": kind and kind.group(1) + " time", "salary": None,
+        }
+    return many(one, wanted)
+
+
 def from_markdown(text):
     out, items = [], []
     for block in re.split(r"\n\s*\n", text):
@@ -373,7 +497,8 @@ if __name__ == "__main__":
     jobs = {"sci": sci, "firststudent": firststudent, "vail": vail, "starbucks": starbucks,
             "lowes": lowes, "paylocity": paylocity, "aramark": aramark, "addus": addus,
             "compass": compass, "jacksonhewitt": jacksonhewitt, "comfortkeepers": comfortkeepers,
-            "umich": umich, "newsolutions": newsolutions,
+            "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
+            "colorado": colorado, "umasslowell": umasslowell,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:

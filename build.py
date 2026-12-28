@@ -32,9 +32,11 @@ IDEAS = {
     "school-day-jobs": ("Get your summers back", 1000, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
-    "part-time-expert-jobs": ("Keep the craft, lose the commute", 200, "Consulting"),
+    "part-time-expert-jobs": ("Keep the craft, lose the commute", 500, "Consulting"),
     "ballpark-and-arena-jobs": ("Never miss a home game", 100, "Tourism / Hospitality / Leisure"),
 }
+
+SEWING = "Sales / Distribution"  # David's Bridal files its sewing jobs under retail; the site has no trade field in use
 
 BOSS = re.compile(r"\b(manager|director|chief|vice president|head of|general manager|executive|sr\.? analyst|analyst|engineer(ing)?|"
                   r"architect|intern(ship)?|apprentice)\b", re.I)
@@ -235,6 +237,8 @@ def kind(j, text):
     hours = re.search(r"Hours/Week:?\s*(\d+)", text)
     if hours:
         return "Part time" if int(hours.group(1)) < 35 else "Full time"
+    if re.search(r"\b(less than|up to) (30|[12]?\d) (hours|hrs) (per|a) week|this position is an on-call position", text, re.I):
+        return "Part time"
     shift = re.search(r"Shift Type: (Full|Part) Time", text)
     if shift:
         return shift.group(1) + " time"
@@ -255,6 +259,15 @@ def idea(j, text):
     if s == "vail":
         if re.search(r"Housing Availability: Yes", text) and re.search(r"Employment Type: [A-Za-z]+ Seasonal", text) and not BOSS.search(t):
             return "live-somewhere-new"
+    if s == "paylocity" and re.search(r"\bfuneral\b", t, re.I):
+        return "funeral-service-jobs"
+    if s in ("davidsbridal", "paylocity") and re.search(r"seamstress|tailor|alterations.*specialist|sewing", t, re.I):
+        return "part-time-expert-jobs"
+    if s == "wegmans" and "PART" in (j["type"] or "").upper() and re.search(r"health care benefits", text, re.I) and not BOSS.search(t):
+        return "part-time-jobs-with-health-insurance"
+    if s in ("colorado", "umasslowell") and not BOSS.search(t) \
+            and not re.search(r"chancellor|tenure|trainee|artist|curator|teacher|psycholog|radiation", t, re.I):
+        return "campus-jobs-with-free-classes"
     if s == "paylocity" and re.search(r"housing", text, re.I) and not BOSS.search(t):
         return "live-somewhere-new"
     if s == "delawarenorth":
@@ -381,7 +394,7 @@ def main(src, dest, today):
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
                        "city": town(j["city"], j["state"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
                        "address": f"{town(j['city'], j['state'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
-                       "employment_type": j["kind"], "occupational_field": field, "workflow": "external", "idea": label,
+                       "employment_type": j["kind"], "occupational_field": SEWING if re.search(r"seamstress|tailor|alterations|sewing", j["title"], re.I) else field, "workflow": "external", "idea": label,
                        **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
                 f.write("<description><![CDATA[" + (summary(j, plain(j["description"])) + j["description"]).replace("]]>", "]]&gt;") + "]]></description></job>\n")
