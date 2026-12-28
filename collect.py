@@ -10,6 +10,7 @@ Follows each site's robots.txt (checked 23 Dec 2026), including the crawl delays
 by Aramark (10 seconds) and Addus (2 seconds).
 """
 import collections
+import csv
 import concurrent.futures as cf
 import gzip
 import html
@@ -510,6 +511,20 @@ def city_of(a, zipcode):
     return m.group(1) if m else ""
 
 
+def own_page(page, employer, number):
+    """Where the employer itself advertises the job. Ben wants every link to go there, never to the shared search page."""
+    m = re.search(r'increaseJobApplyCount[^>]*?href="?(https?://[^ ">]+)', page)
+    if m:  # the employer advertises on its own system; general careers pages and trackers don't count
+        link = html.unescape(m.group(1)).strip()
+        return link if re.search(r"opportunityId=|/jobs?/[^/?]{12,}", link) and "apptrkr" not in link else None
+    with open("agencies.csv", encoding="utf-8", newline="") as f:
+        slugs = dict(csv.reader(f))
+    if employer in slugs:
+        return f"https://www.governmentjobs.com/careers/{slugs[employer]}/jobs/{number}"
+    print("governmentjobs: left out, add the careers page name to agencies.csv:", employer, file=sys.stderr)
+    return None
+
+
 def governmentjobs():
     base, found = "https://www.governmentjobs.com", {}
 
@@ -531,13 +546,15 @@ def governmentjobs():
 
     def one(a):
         url = f"{base}/jobs/{a['job-id']}/x"
-        job = from_posting(url, a["job-employer"], "governmentjobs")
-        if not job:
+        page = get(url)
+        job = from_posting(url, a["job-employer"], "governmentjobs", page)
+        link = job and own_page(page, a["job-employer"], a["job-id"].split("-")[0])
+        if not link:
             return None
         name = a["job-type"] + " " + a["job-title"]
         full = FULL.search(name) and not re.search(r"part[- ]?time", name, re.I)
         part = not full and (PART.search(name) or re.search(r"crossing guard", a["job-title"], re.I))
-        return {**job, "id": "governmentjobs-" + a["job-id"].split("-")[0], "url": job["url"], "title": a["job-title"],
+        return {**job, "id": "governmentjobs-" + a["job-id"].split("-")[0], "url": link, "title": a["job-title"],
                 "description": html.unescape(job["description"]), "city": city_of(a, job["postcode"]), "type": "Part time" if part else "Full time" if full else None}
     return many(one, list(found.values()))
 
