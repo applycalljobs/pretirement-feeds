@@ -4,6 +4,7 @@ Usage: python3 -I collect.py <source> <output folder>
 Sources: sci firststudent vail starbucks lowes paylocity aramark
          addus compass jacksonhewitt comfortkeepers umich newsolutions
          delawarenorth davidsbridal wegmans colorado umasslowell
+         governmentjobs kempersports erickson
 Writes <output folder>/<source>.jsonl, one normalised job per line.
 Follows each site's robots.txt (checked 23 Dec 2026), including the crawl delays asked for
 by Aramark (10 seconds) and Addus (2 seconds).
@@ -54,7 +55,7 @@ def locs(text):
 
 
 def posting(page):
-    for block in re.findall(r"<script[^>]*ld\+json[^>]*>(.*?)</script>", page or "", re.S):
+    for block in re.findall(r"<script[^>]*ld(?:\+|&#x2B;)json[^>]*>(.*?)</script>", page or "", re.S):
         try:
             data = json.loads(block, strict=False)
         except ValueError:
@@ -72,7 +73,10 @@ def from_posting(url, employer, source, page=None):
     place = d.get("jobLocation") or {}
     if isinstance(place, list):
         place = place[0] if place else {}
-    a = place.get("address") or {}
+    a = place.get("address") or {} if isinstance(place, dict) else str(place)
+    if isinstance(a, str):  # "Castro Valley, CA"
+        near = re.search(r"([^,]+), ([A-Z]{2})\b", a)
+        a = {"addressLocality": near.group(1).strip(), "addressRegion": near.group(2)} if near else {}
     country = a.get("addressCountry")
     if isinstance(country, dict):
         country = country.get("name")
@@ -171,6 +175,11 @@ def paylocity():
         ("Core Transit", "84b94097-4c70-4a9a-ac35-40d1c86db101/Eagle-Valley-Transportation-Authority", ""),
         ("Security National", "9a4020ea-da6d-42ca-b6cc-969357f7c2f6/Security-National-Financial-Corporation", r"funeral (assistant|home transport)"),
         ("Fairmount Memorial Association", "45c1379d-572d-4f22-8ebc-d63525dd4604/Fairmount-Memorial-Association", r"funeral|usher"),
+        ("Cogir Senior Living", "2aa7b2c9-a8ae-41e4-adb4-2a709c95429e/Cogir-Management-USA-Inc", r"concierge|receptionist|front desk|dining (room )?(server|host)|\bhost(ess)?\b"),
+        ("Sunnyside Communities", "913c05c1-0014-454d-9cd8-841a5907f671/Sunnyside-Presbyterian-Home", r"concierge|receptionist|front desk|server"),
+        ("Williamsburg Landing", "f54fb39b-ac4c-43e7-aff2-ca6d8a46093f/Williamsburg-Landing-Inc", r"concierge|receptionist|front desk|server"),
+        ("CiminoCare", "889e102c-3a6a-4a65-b64b-c7c347f656f3/CiminoCare", r"concierge|receptionist|front desk|server"),
+        ("Western Golf Properties", "19388e47-8b36-4566-8357-dd1e807ac716/Western-Golf-Properties", r"player|starter|marshal|outside serv|golf shop|cart|range"),
         ("Best Cleaners", "2046ec26-e176-4198-8af4-99fc5cc3bb67/Best-Cleaners", r"tailor|seamst"),
     ]
     wanted = []
@@ -455,6 +464,97 @@ def umasslowell():
     return many(one, wanted)
 
 
+# Search words on GovernmentJobs, and the titles to take from each. Cities and counties post here themselves.
+CITY = {
+    "crossing guard": r"crossing guard|school traffic supervisor",
+    "golf": r"golf.*(marshal|starter|ranger|attendant|aide|shop|cashier|associate|clerk|cart|assistant|player)|(marshal|starter|ranger|player assist|cart attend).*golf",
+    "front desk": r"front desk|receptionist|greeter",
+    "receptionist part time": r"front desk|receptionist|greeter",
+    "museum": r"museum.*(attendant|guard|guide|docent|host|assistant|aide|cashier|clerk|greeter|visitor|front|shop)|(attendant|guide|docent|host|cashier|clerk|front desk|visitor).*museum",
+    "bookkeeper": r"bookkeep",
+    "account clerk part time": r"account(ing|s)? (clerk|assistant|technician)|bookkeep",
+}
+NOT_CITY = re.compile(r"volunteer|intern\b|manager|director|superintendent|mechanic|supervisor of|coordinator|maintenance|\bpool\b.*faculty", re.I)
+PART = re.compile(r"part[- ]?time|\bpt\b|p/t|season|temporary|casual|intermittent|non-full|substitute|on[- ]call|extra help", re.I)
+FULL = re.compile(r"full|\bft\b|permanent|probation", re.I)
+
+
+def city_of(a, zipcode):
+    """These listings often give a building or a department as the place, so prefer the employer's own town."""
+    name = re.sub(r"\s*\([A-Z]{2}\)", "", a["job-employer"]).strip()
+    name = re.sub(r",? (Wisconsin|Vermont)$", "", name)
+    m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2},? \d{5}", a.get("job-location", "")) or re.match(r"(?:City|Town|Village|Borough|Township) of ([A-Z][^,(/-]+)", name) or re.match(r"([^,]+), (?:City|Town|Village) of$", name)
+    if m:
+        return m.group(1).strip()
+    with open("us_zips.csv", encoding="utf-8") as f:
+        for line in f:
+            if zipcode and line.startswith(zipcode[:5] + ","):
+                return line.split(",")[1]
+    m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2}$", a.get("job-location", ""))
+    return m.group(1) if m else ""
+
+
+def governmentjobs():
+    base, found = "https://www.governmentjobs.com", {}
+
+    def page(job):
+        word, n = job
+        return word, get(f"{base}/jobs?keyword={word.replace(' ', '%20')}&page={n}") or ""
+    jobs = [(w, n) for w in CITY for n in range(1, 31 if w == "crossing guard" else 16)]
+    with cf.ThreadPoolExecutor(WORKERS) as pool:
+        for word, text in pool.map(page, jobs):
+            for tag in re.findall(r'<li class="job-item"[^>]*>', text):
+                a = {k: html.unescape(v) for k, v in re.findall(r'data-([a-z-]+)="([^"]*)"', tag)}
+                title, kind_ = a.get("job-title", ""), a.get("job-type", "")
+                if not re.search(CITY[word], title, re.I) or NOT_CITY.search(title):
+                    continue
+                if word != "crossing guard" and not PART.search(kind_ + " " + title):
+                    continue
+                found[a["job-id"]] = a
+    print("governmentjobs wanted", len(found), file=sys.stderr)
+
+    def one(a):
+        url = f"{base}/jobs/{a['job-id']}/x"
+        job = from_posting(url, a["job-employer"], "governmentjobs")
+        if not job:
+            return None
+        name = a["job-type"] + " " + a["job-title"]
+        full = FULL.search(name) and not re.search(r"part[- ]?time", name, re.I)
+        part = not full and (PART.search(name) or re.search(r"crossing guard", a["job-title"], re.I))
+        return {**job, "id": "governmentjobs-" + a["job-id"].split("-")[0], "url": job["url"], "title": a["job-title"],
+                "description": html.unescape(job["description"]), "city": city_of(a, job["postcode"]), "type": "Part time" if part else "Full time" if full else None}
+    return many(one, list(found.values()))
+
+
+def kempersports():
+    urls = [u for u in locs(get("https://www.kempersports.com/job_listing-sitemap.xml"))
+            if re.search(r"/job/[^/]*(outside-service|starter|player|marshal|ranger|golf-shop|pro-shop|cart|front-desk|server|host)", u)]
+    print("kempersports urls", len(urls), file=sys.stderr)
+    out = []
+    for u in urls:
+        time.sleep(10)
+        job = from_posting(u, "KemperSports", "kempersports")
+        if job:
+            out.append(job)
+    return out
+
+
+def erickson():
+    urls = [u for u in locs(get("https://www.ericksonseniorlivingcareers.com/sitemap.xml"))
+            if re.search(r"/job/\d+/[^/]*(front-desk|receptionist|concierge|host|server|greeter|driver|shuttle|program-assistant)", u)
+            and not re.search(r"high-school|college-student|manager|supervisor", u)]
+    print("erickson urls", len(urls), file=sys.stderr)
+    out = []
+    for u in urls:
+        time.sleep(2)
+        job = from_posting(u, "Erickson Senior Living", "erickson")
+        if job:
+            # The site stamps every advert "full time" and today's date, so leave both to the advert itself.
+            job.update(id="erickson-" + u.split("/job/")[1].split("/")[0], type=None, date="")
+            out.append(job)
+    return out
+
+
 def from_markdown(text):
     out, items = [], []
     for block in re.split(r"\n\s*\n", text):
@@ -499,7 +599,8 @@ if __name__ == "__main__":
             "lowes": lowes, "paylocity": paylocity, "aramark": aramark, "addus": addus,
             "compass": compass, "jacksonhewitt": jacksonhewitt, "comfortkeepers": comfortkeepers,
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
-            "colorado": colorado, "umasslowell": umasslowell,
+            "colorado": colorado, "governmentjobs": governmentjobs,
+            "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:
