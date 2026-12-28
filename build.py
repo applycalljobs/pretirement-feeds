@@ -8,6 +8,7 @@ import datetime as dt
 import glob
 import html
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -153,6 +154,9 @@ def pay(text):
     return found[0]
 
 
+# Pay options that exist in the site's "Salary range" list. Add a name here after creating it there.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "salary_terms.txt"), encoding="utf-8") as _f:
+    TERMS = {line.strip() for line in _f if line.strip()}
 STARTS = re.compile(r"(\bstart|\bfrom\b|\bat least\b|\bminimum\b)[^$]{0,30}$", re.I)
 
 
@@ -182,7 +186,9 @@ def pay_fields(text):
         else:
             label = term_money(low) + per
     return {"salary_min": f"{low:.2f}" if low else "", "salary_max": f"{high:.2f}" if high else "",
-            "salary_unit": unit, "salary_currency": "USD" if low else "", "salary_range": label}
+            "salary_unit": unit, "salary_currency": "USD" if low else "", "salary_range": label,
+            # Turns to 1 once the site has the option, so the importer sees a change and picks up the pay.
+            "salary_ready": "1" if label in TERMS else ""}
 
 
 def tidy_title(t):

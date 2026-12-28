@@ -19,3 +19,6 @@ grep -q "^problems 0 " "$work/check.txt"
 [ "${1:-}" = "--allow-drop" ] || python3 -I drop.py feeds "$work/feeds"
 cp "$work"/feeds/*.xml feeds/
 python3 -I quiz/build_jobs.py feeds quiz/jobs.json "$(date +%F)"
+
+# Pay options the site still needs (create them there, then add the names to salary_terms.txt)
+python3 -I tag_pay.py
