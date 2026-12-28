@@ -498,7 +498,7 @@ def city_of(a, zipcode):
     name = re.sub(r",? (Wisconsin|Vermont)$", "", name)
     if re.match(r"(State|Commonwealth) of ", name):  # its postcode is the state capital's, not the job's
         m = re.match(r"([A-Z][A-Za-z .']+?)( County)?, ([A-Z]{2}|[A-Z][a-z]+( [A-Z][a-z]+)?)\b", a.get("job-location", ""))
-        return m.group(1) if m else ""
+        return m.group(1) if m and not m.group(2) else ""  # a county isn't a town
     m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2},? \d{5}", a.get("job-location", "")) or re.match(r"(?:City|Town|Village|Borough|Township) of ([A-Z][^,(/-]+)", name) or re.match(r"([^,]+), (?:City|Town|Village) of$", name)
     if m:
         return m.group(1).strip()

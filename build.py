@@ -280,6 +280,8 @@ def idea(j, text):
         return "funeral-service-jobs"
     if s in ("davidsbridal", "paylocity") and re.search(r"seamstress|tailor|alterations.*specialist|sewing", t, re.I):
         return "part-time-expert-jobs"
+    if s in ("erickson", "paylocity") and re.search(r"server|host|concierge|receptionist|front desk", t, re.I) and re.search(r"full[- ]time", t, re.I) and not re.search(r"part[- ]?time", t, re.I):
+        return None
     if s == "governmentjobs" and re.search(r"student (work|employ)|peer tutor|nurse aide", t, re.I) and not re.search(r"faculty|instructor", t, re.I):
         return None
     if s == "governmentjobs" and kind(j, text) != "Part time" and not re.search(r"crossing guard", t, re.I):
