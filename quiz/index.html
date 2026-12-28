@@ -85,7 +85,7 @@ footer{padding:24px max(5vw,16px);color:var(--soft);font-size:16px}
 <body>
 <header><a href="https://www.pretirement.jobs/"><img src="img/logo.png" alt="Pretirement.jobs home" width="72" height="60"></a></header>
 <main id="app"><div class="card"><h1>What work would suit you now?</h1><p>Five questions about what you want, then jobs that fit.</p></div></main>
-<footer>We save your answers without your name, so we know which jobs and articles to add next. Suggestions are a starting point. Check each job ad for the details.</footer>
+<footer>Pretirement.jobs saves your answers without your name, so we know which jobs and articles to add next. Suggestions are a starting point. Check each job ad for the details.</footer>
 <script src="match.js"></script>
 <script>
 {
@@ -121,7 +121,7 @@ function ask() {
     <p class="count">Question ${a.step + 1} of ${STEPS.length}</p>
     <h1 id="q" tabindex="-1">${s.q}</h1><p class="hint" id="hint">${s.hint}</p>
     <fieldset aria-labelledby="q" aria-describedby="hint">${s.list.map(o => `<label><input id="${s.key}-${o.id}" type="${s.many ? "checkbox" : "radio"}" name="${s.key}" value="${o.id}"${on(o.id) ? " checked" : ""}>${o.label}</label>`).join("")}</fieldset>
-    ${s.own ? `<label class="field">${s.other}<small>Please leave out names and contact details.</small><input id="${s.own}" maxlength="200" autocomplete="off" value="${esc(a[s.own])}"></label>` : ""}
+    ${s.own ? `<label class="field">${s.other}<small>Pretirement.jobs saves what you type. Please leave out names, contact details and health details.</small><input id="${s.own}" maxlength="200" autocomplete="off" value="${esc(a[s.own])}"></label>` : ""}
     ${s.key === "away" ? `<label class="field">Which state is home?<small>So we can show jobs near you. You can skip this.</small><select id="state"><option value="">Anywhere in the US</option>${STATES.map(x => `<option${x === a.state ? " selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}
     <p id="need" role="alert"></p>
     <div class="row">${a.step ? '<button type="button" class="btn line" id="back">Back</button>' : ""}<button class="btn">${a.step < STEPS.length - 1 ? "Next" : "See what fits"}</button></div>
