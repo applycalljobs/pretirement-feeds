@@ -153,11 +153,36 @@ def pay(text):
     return found[0]
 
 
+STARTS = re.compile(r"(\bstart|\bfrom\b|\bat least\b|\bminimum\b)[^$]{0,30}$", re.I)
+
+
+def term_money(n):
+    """16.0 -> $16, 16.5 -> $16.50, 45000.0 -> $45,000"""
+    return f"${n:,.0f}" if n == int(n) else f"${n:,.2f}"
+
+
+def is_floor(text, low):
+    """True when every mention of the figure is a starting rate ("starting wage $18", "$21+"), so it isn't the exact pay."""
+    seen = [m for m in re.finditer(r"\$\s?([\d,]+(?:\.\d+)?)(\s?\+)?(?P<after>.{0,30})", text) if number(m.group(1).rstrip(",")) == low]
+    return any(m.group(2) or STARTS.search(text[max(0, m.start() - 40):m.start()])
+               or re.match(r"[^.$]{0,14}\bstart", m.group("after"), re.I) for m in seen)
+
+
 def pay_fields(text):
-    """The salary tags for one job. They stay empty when pay() finds nothing clear."""
+    """The salary tags for one job. They stay empty when pay() finds nothing clear.
+    salary_range must match a "Salary range" term on the site exactly; the terms hold the amounts Google reads."""
     low, high, unit = pay(text) or ("", "", "")
+    label = ""
+    if low:
+        per = " per hour" if unit == "HOUR" else " per year"
+        if high > low:
+            label = f"{term_money(low)} to {term_money(high)}{per}"
+        elif is_floor(text, low):
+            label, high = f"From {term_money(low)}{per}", ""
+        else:
+            label = term_money(low) + per
     return {"salary_min": f"{low:.2f}" if low else "", "salary_max": f"{high:.2f}" if high else "",
-            "salary_unit": unit, "salary_currency": "USD" if low else ""}
+            "salary_unit": unit, "salary_currency": "USD" if low else "", "salary_range": label}
 
 
 def tidy_title(t):
