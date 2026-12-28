@@ -32,12 +32,17 @@ IDEAS = {
     "school-day-jobs": ("Get your summers back", 1000, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
-    "part-time-expert-jobs": ("Keep the craft, lose the commute", 500, "Consulting"),
+    "part-time-expert-jobs": ("Keep the craft, lose the commute", 1200, "Consulting"),
     "ballpark-and-arena-jobs": ("Never miss a home game", 300, "Tourism / Hospitality / Leisure"),
     "front-desk-and-host-jobs": ("Be the friendly face", 1000, "Administration / Customer Service"),
 }
 
 TABLES, OFFICE = "Tourism / Hospitality / Leisure", "Administration / Customer Service"
+BY_TITLE = [  # the site's field for work that isn't its section's usual one; first match wins
+    (r"faculty|instructor|adjunct|lecturer|tutor|teacher", "Education / Training"),
+    (r"\bnurse\b|\b(RN|LPN|LVN)\b", "Social Services / Nursing"),
+    (r"garden|greenhouse|horticult|groundskeeper", "Public Services"),
+]
 SEWING = "Sales / Distribution"  # David's Bridal files its sewing jobs under retail; the site has no trade field in use
 
 BOSS = re.compile(r"\b(manager|director|chief|vice president|head of|general manager|executive|sr\.? analyst|analyst|engineer(ing)?|"
@@ -234,6 +239,14 @@ def summary(j, text):
     return f"<p>{html.escape(line, quote=False).replace('&amp; ', '& ')}.</p>\n"
 
 
+def field_for(j, usual):
+    if j["source"] == "governmentjobs":
+        for words, name in BY_TITLE:
+            if re.search(words, j["title"], re.I):
+                return name
+    return usual
+
+
 def kind(j, text):
     """The site only knows full time and part time. Read the advert first, then the employer's own label."""
     hours = re.search(r"Hours/Week:?\s*(\d+)", text)
@@ -267,6 +280,8 @@ def idea(j, text):
         return "funeral-service-jobs"
     if s in ("davidsbridal", "paylocity") and re.search(r"seamstress|tailor|alterations.*specialist|sewing", t, re.I):
         return "part-time-expert-jobs"
+    if s == "governmentjobs" and re.search(r"student (work|employ)|peer tutor|nurse aide", t, re.I) and not re.search(r"faculty|instructor", t, re.I):
+        return None
     if s == "governmentjobs" and kind(j, text) != "Part time" and not re.search(r"crossing guard", t, re.I):
         return None
     if s == "governmentjobs":
@@ -274,7 +289,9 @@ def idea(j, text):
             return "school-day-jobs"
         if re.search(r"golf", t, re.I):
             return "ballpark-and-arena-jobs"
-        if re.search(r"bookkeep|account", t, re.I):
+        if re.search(r"school.*\b(nurse|RN|LPN)\b|\b(nurse|RN|LPN)\b.*school|(substitute|guest) teacher", t, re.I) and not re.search(r"faculty|instructor|school of", t, re.I):
+            return "school-day-jobs"
+        if re.search(r"bookkeep|account|\bnurse\b|\b(RN|LPN|LVN)\b|faculty|instructor|adjunct|lecturer|tutor|garden|greenhouse|horticult", t, re.I):
             return "part-time-expert-jobs"
         return "front-desk-and-host-jobs"
     if s == "kempersports" or s == "paylocity" and j["employer"] == "Western Golf Properties":
@@ -416,7 +433,7 @@ def main(src, dest, today):
                 row = {"id": j["id"], "title": j["title"], "company": j["employer"], "url": j["url"],
                        "city": town(j["city"], j["state"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
                        "address": f"{town(j['city'], j['state'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
-                       "employment_type": j["kind"], "occupational_field": SEWING if re.search(r"seamstress|tailor|alterations|sewing", j["title"], re.I) else TABLES if re.search(r"server|host|dining", j["title"], re.I) and slug == "front-desk-and-host-jobs" else OFFICE if re.search(r"bookkeep|account(ing|s)? (clerk|tech|assist)", j["title"], re.I) else field, "workflow": "external", "idea": label,
+                       "employment_type": j["kind"], "occupational_field": SEWING if re.search(r"seamstress|tailor|alterations|sewing", j["title"], re.I) else TABLES if re.search(r"server|host|dining", j["title"], re.I) and slug == "front-desk-and-host-jobs" else OFFICE if re.search(r"bookkeep|account(ing|s)? (clerk|tech|assist)", j["title"], re.I) else field_for(j, field), "workflow": "external", "idea": label,
                        **pay_fields(plain(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
                 f.write("<description><![CDATA[" + (summary(j, plain(j["description"])) + j["description"]).replace("]]>", "]]&gt;") + "]]></description></job>\n")

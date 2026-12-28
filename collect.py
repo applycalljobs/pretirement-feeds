@@ -465,6 +465,9 @@ def umasslowell():
 
 
 # Search words on GovernmentJobs, and the titles to take from each. Cities and counties post here themselves.
+NURSE = r"\bnurse\b|\b(RN|LPN|LVN)\b"
+TEACH = r"(nurs|weld|automotive|plumb|electric|hvac|carpent|construction|machin|culinary|business|account|bookkeep|health|medical|dental|cosmet|sewing|trade|cna|emt|computer|office).*(faculty|instructor|adjunct|lecturer)|(faculty|instructor|adjunct|lecturer).*(nurs|weld|automotive|plumb|electric|hvac|carpent|construction|machin|culinary|business|account|bookkeep|health|medical|dental|cosmet|sewing|trade|cna|emt|computer|office)"
+GARDEN = r"gardener|greenhouse|horticultur|grounds ?keeper.*(garden|park)"
 CITY = {
     "crossing guard": r"crossing guard|school traffic supervisor",
     "golf": r"golf.*(marshal|starter|ranger|attendant|aide|shop|cashier|associate|clerk|cart|assistant|player)|(marshal|starter|ranger|player assist|cart attend).*golf",
@@ -473,9 +476,19 @@ CITY = {
     "museum": r"museum.*(attendant|guard|guide|docent|host|assistant|aide|cashier|clerk|greeter|visitor|front|shop)|(attendant|guide|docent|host|cashier|clerk|front desk|visitor).*museum",
     "bookkeeper": r"bookkeep",
     "account clerk part time": r"account(ing|s)? (clerk|assistant|technician)|bookkeep",
+    "nurse part time": NURSE,
+    "per diem nurse": NURSE,
+    "school nurse": NURSE,
+    "part time nursing faculty": TEACH,
+    "adjunct instructor": TEACH,
+    "part time instructor welding": TEACH,
+    "tutor": r"\btutor\b",
+    "substitute teacher": r"substitute teacher|guest teacher",
+    "gardener": GARDEN,
+    "greenhouse": GARDEN,
 }
-NOT_CITY = re.compile(r"volunteer|intern\b|manager|director|superintendent|mechanic|supervisor of|coordinator|maintenance|\bpool\b.*faculty", re.I)
-PART = re.compile(r"part[- ]?time|\bpt\b|p/t|season|temporary|casual|intermittent|non-full|substitute|on[- ]call|extra help", re.I)
+NOT_CITY = re.compile(r"volunteer|intern\b|practitioner|detention|jail|correction|inmate|full[- ]time (temporary )?(faculty|instructor)|tenure|manager|director|superintendent|mechanic|supervisor of|coordinator|maintenance|\bpool\b.*faculty", re.I)
+PART = re.compile(r"part[- ]?time|\bpt\b|p/t|season|temporary|parttime|casual|per diem|relief|adjunct|intermittent|non-full|substitute|on[- ]call|extra help", re.I)
 FULL = re.compile(r"full|\bft\b|permanent|probation", re.I)
 
 
@@ -483,6 +496,9 @@ def city_of(a, zipcode):
     """These listings often give a building or a department as the place, so prefer the employer's own town."""
     name = re.sub(r"\s*\([A-Z]{2}\)", "", a["job-employer"]).strip()
     name = re.sub(r",? (Wisconsin|Vermont)$", "", name)
+    if re.match(r"(State|Commonwealth) of ", name):  # its postcode is the state capital's, not the job's
+        m = re.match(r"([A-Z][A-Za-z .']+?)( County)?, ([A-Z]{2}|[A-Z][a-z]+( [A-Z][a-z]+)?)\b", a.get("job-location", ""))
+        return m.group(1) if m else ""
     m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2},? \d{5}", a.get("job-location", "")) or re.match(r"(?:City|Town|Village|Borough|Township) of ([A-Z][^,(/-]+)", name) or re.match(r"([^,]+), (?:City|Town|Village) of$", name)
     if m:
         return m.group(1).strip()
