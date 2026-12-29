@@ -275,6 +275,16 @@ def idea(j, text):
     if s == "vail":
         if re.search(r"Housing Availability: Yes", text) and re.search(r"Employment Type: [A-Za-z]+ Seasonal", text) and not BOSS.search(t):
             return "live-somewhere-new"
+    if s == "paylocity" and j["employer"] == "Yellowstone Forever":  # seasonal shops and deliveries in and by the park
+        return "live-somewhere-new" if re.search(r"summer season|summer 2\d{3}", text, re.I) and not BOSS.search(t) else None
+    if s == "paylocity" and j["employer"] == "Rock Creek Cattle Company":
+        return "live-somewhere-new" if re.search(r"availability housing|housing available", text, re.I) and not BOSS.search(t) else None
+    if s == "paylocity" and j["employer"] in ("Desert Highlands", "Cherry Hills Country Club"):
+        return "ballpark-and-arena-jobs"
+    if s == "paylocity" and re.search(r"bookkeep", t, re.I):
+        return "part-time-expert-jobs" if kind(j, text) == "Part time" else None
+    if s == "paylocity" and j.get("board") == "schools":
+        return "school-day-jobs"
     if s == "paylocity" and re.search(r"\bfuneral\b", t, re.I):
         return "funeral-service-jobs"
     if s in ("davidsbridal", "paylocity") and re.search(r"seamstress|tailor|alterations.*specialist|sewing", t, re.I):
@@ -408,7 +418,7 @@ def main(src, dest, today):
             if not j["kind"]:
                 why["hours not stated"] += 1
                 continue
-            j["city"] = j["city"].title() if j["city"].isupper() else j["city"].strip()
+            j["city"] = j["city"].title() if j["city"].isupper() or j["city"].islower() else j["city"].strip()
             key = (j["employer"], j["title"].lower(), j["city"].lower(), j["state"])
             if key in seen:
                 why["repeat of same job in same city"] += 1

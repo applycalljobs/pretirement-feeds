@@ -87,8 +87,10 @@ def from_posting(url, employer, source, page=None):
         a["addressRegion"] = near.group(1) if near else ""
     return {
         "source": source, "id": f"{source}-{re.sub(r'[?].*', '', url).rstrip('/').split('/')[-1][:80]}",
-        "title": html.unescape(d.get("title") or ""), "employer": employer, "url": url,
-        "description": d.get("description") or "", "city": a.get("addressLocality") or "",
+        "title": html.unescape(d.get("title") or ""), "url": url,
+        "employer": employer or html.unescape((d.get("hiringOrganization") or {}).get("name") or "").strip().removesuffix(" I"),
+        "description": d.get("description") or "",
+        "city": {"YNP": "Yellowstone National Park"}.get(a.get("addressLocality"), a.get("addressLocality") or ""),
         "state": (a.get("addressRegion") or "").split(",")[0], "postcode": a.get("postalCode") or "",
         "country": country or "", "date": (d.get("datePosted") or "")[:10],
         "expires": (d.get("validThrough") or "")[:10], "type": d.get("employmentType"),
@@ -181,6 +183,13 @@ def paylocity():
         ("Williamsburg Landing", "f54fb39b-ac4c-43e7-aff2-ca6d8a46093f/Williamsburg-Landing-Inc", r"concierge|receptionist|front desk|server"),
         ("CiminoCare", "889e102c-3a6a-4a65-b64b-c7c347f656f3/CiminoCare", r"concierge|receptionist|front desk|server"),
         ("Western Golf Properties", "19388e47-8b36-4566-8357-dd1e807ac716/Western-Golf-Properties", r"player|starter|marshal|outside serv|golf shop|cart|range"),
+        ("Yellowstone Forever", "c57a804e-372b-48bd-b881-0e521bfaac56/Yellowstone-Forever", r"park store|warehouse|delivery"),
+        ("Rock Creek Cattle Company", "b3c677b9-83dc-473b-8364-44dda443ee6e/Rock-Creek-Cattle-Company", ""),
+        ("Desert Highlands", "0bc4bf7c-2f6d-4f2d-b1a5-69597ea6f240/THE-DESERT-HIGHLANDS-ASSOCIATION", r"golf player"),
+        ("Cherry Hills Country Club", "353cf663-098d-4a71-a90a-8c485cfa5137/CHERRY-HILLS-COUNTRY-CLUB", r"golf outside"),
+        ("LedgerLogix", "e29c37bf-da2e-4a0f-944a-7929b644f97e/LedgerLogix-a-TP4-Advisors-Inc-Company", r"bookkeep"),
+        # One board for many parishes and Catholic schools around Orlando: each ad names its own employer.
+        (None, "0e555ce1-3014-41b1-81d6-b2aa90e64eb1/Z-Do-Not-Use", r"substitute teacher|bus driver|after ?care|extended day|teacher (assistant|aide)|kitchen aid|bookkeeper"),
         ("Best Cleaners", "2046ec26-e176-4198-8af4-99fc5cc3bb67/Best-Cleaners", r"tailor|seamst"),
     ]
     wanted = []
@@ -191,8 +200,18 @@ def paylocity():
     print("paylocity urls", len(wanted), file=sys.stderr)
 
     def one(w):
-        job = from_posting(f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{w[1]}", w[0], "paylocity")
-        return job and {**job, "date": w[2]}  # the board shows when the employer last published it
+        url = f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{w[1]}"
+        page = get(url)
+        job = from_posting(url, w[0], "paylocity", page)
+        hours = re.search(r"Job Type\s*(?:<[^>]+>\s*)+((?:Full|Part)-time)", page or "")
+        pays = re.search(r"Salary Description\s*(?:<[^>]+>\s*)+(\$[^<]{4,60})", page or "")
+        if job and pays and pays.group(1).strip() not in job["description"]:
+            job["description"] += f"<p>Pay: {pays.group(1).strip()}</p>"
+        if job and hours:
+            job["type"] = hours.group(1)
+        if job and not w[0] and not job["employer"]:
+            return None
+        return job and {**job, "date": w[2], "board": "" if w[0] else "schools"}  # the board shows when the employer last published it
     return many(one, wanted)
 
 
