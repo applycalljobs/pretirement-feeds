@@ -233,7 +233,7 @@ Use the state that pays your pension, not the one you live in now.
 ### South Dakota
 
 - **How long you wait:** Three months. Not needed if you were 59½ or older when you retired and you'll work under 1,250 hours a year.
-- Work [more than 1,250 hours](https://sd.gov/sys_attachment.do?sys_id=066f964197c81e506c7db631f053af3c) and your pension is cut or suspended while you're back.
+- Work [more than 1,250 hours](https://www.sd.gov/sys_attachment.do?sys_id=c91fda0197c81e506c7db631f053af99) and your pension is cut or suspended while you're back.
 
 ### Tennessee
 
