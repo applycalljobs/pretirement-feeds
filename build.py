@@ -123,10 +123,15 @@ def plain(text):
 NUM = r"\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
 HOUR = r"(?:\s*(?:/|per|an|a)\s*(?:hr|hour)\b\.?|/h\b|\s*hourly\b)"
 YEAR = r"(?:\s*(?:/|per|an|a)\s*(?:yr|year)\b\.?|\s*(?:annually|annual)\b)"
-TO = r"\s*(?:-|–|—|to)\s*"
+TO = r"\s*(?:-|–|—|up to|to)\s*"
 # Words that mean the figure next to them is not the normal rate of pay.
-NOT_PAY = re.compile(r"training|bonus|up to|referral|holiday|weekend|overtime|shift diff|live.?in|tips|differential|scholarship|travel", re.I)
+NOT_PAY = re.compile(r"training|bonus|up to|referral|holiday|weekend|overtime|shift diff|live.?in|tips|differential|scholarship|travel|allowance|mileage", re.I)
 LABEL = re.compile(r"(?:pay (?:range|rate)s?|fixed pay rate|hourly rates?(?: of pay)?|(?:starting )?wages?(?:/hr)?|salary(?: range)?|rate of pay|starting at|pay)\b[^$.;]{0,30}$", re.I)
+
+
+def lines(text):
+    """Like plain(), but keeps a bullet where a line or list item ends, so one line's words don't colour the next one's pay."""
+    return plain(re.sub(r"<br\s*/?>|</(?:p|li|h\d|div|ul|tr|td)>", " • ", text, flags=re.I))
 
 
 def number(s):
@@ -135,10 +140,12 @@ def number(s):
 
 def pay(text):
     """Return (low, high, "HOUR" or "YEAR"), or None when the advert is silent or unclear."""
-    found = []
+    found, tipped = [], []  # tipped: a guaranteed minimum with tips, used only when no other pay is given
     for m in re.finditer(NUM + r"(?P<u1>" + HOUR + "|" + YEAR + r")?(?:" + TO + r"\$?\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?!\d))?(?P<u2>" + HOUR + "|" + YEAR + ")?", text, re.I):
         before = text[max(0, m.start() - 45):m.start()]
-        if NOT_PAY.search(re.split(r"[*•\n]|\.\s", before)[-1][-32:]):
+        parts = re.split(r"[*•\n]|\.\s", before)
+        near = parts[-1] if parts[-1].strip() or before.rstrip(" •").endswith(".") else ([""] + [x for x in parts if x.strip()])[-1]
+        if NOT_PAY.search(near[-32:]):
             continue
         low = number(m.group(1))
         high = number(m.group(3)) if m.group(3) else low
@@ -149,9 +156,10 @@ def pay(text):
         if not (unit or label) or high < low:
             continue
         if (hour or label and not year) and 7.25 <= low <= 100 and high <= 120 and high <= low * 2.5:
-            found.append((low, high, "HOUR"))
+            (tipped if "make a minimum" in before[-32:].lower() else found).append((low, high, "HOUR"))
         elif (year or label and not hour) and 15000 <= low <= 250000 and high <= 300000:
             found.append((low, high, "YEAR"))
+    found = found or tipped
     if not found or len({f[2] for f in found}) > 1:
         return None
     # Several different rates usually mean several shifts or grades: too unclear to state one.
@@ -187,7 +195,7 @@ def pay_fields(text):
         per = " per hour" if unit == "HOUR" else " per year"
         if high > low:
             label = f"{term_money(low)} to {term_money(high)}{per}"
-        elif is_floor(text, low):
+        elif is_floor(text.replace("• ", ""), low):
             label, high = f"From {term_money(low)}{per}", ""
         else:
             label = term_money(low) + per
@@ -448,9 +456,9 @@ def main(src, dest, today):
                        "city": town(j["city"], j["state"]), "state": j["state"], "postcode": zip5(j["postcode"]), "country": "US",
                        "address": f"{town(j['city'], j['state'])}, {j['state']}, United States", "date": j["date"], "expires": j["expires"],
                        "employment_type": j["kind"], "occupational_field": SEWING if re.search(r"seamstress|tailor|alterations|sewing", j["title"], re.I) else TABLES if re.search(r"server|host|dining", j["title"], re.I) and slug == "front-desk-and-host-jobs" else OFFICE if re.search(r"bookkeep|account(ing|s)? (clerk|tech|assist)", j["title"], re.I) else field_for(j, field), "workflow": "external", "idea": label,
-                       **pay_fields(plain(j["description"]))}
+                       **pay_fields(lines(j["description"]))}
                 f.write("<job>" + "".join(f"<{k}>{escape(str(v or ''))}</{k}>" for k, v in row.items()))
-                f.write("<description><![CDATA[" + (summary(j, plain(j["description"])) + j["description"]).replace("]]>", "]]&gt;") + "]]></description></job>\n")
+                f.write("<description><![CDATA[" + (summary(j, lines(j["description"])) + j["description"]).replace("]]>", "]]&gt;") + "]]></description></job>\n")
             f.write("</jobs>\n</source>\n")
         report["feeds"][slug] = {"jobs": len(jobs), "matched": len(picked[slug]),
                                  "employers": dict(collections.Counter(j["employer"] for j in jobs)),
