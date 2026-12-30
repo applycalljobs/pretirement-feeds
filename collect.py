@@ -512,20 +512,31 @@ PART = re.compile(r"part[- ]?time|\bpt\b|p/t|season|temporary|parttime|casual|pe
 FULL = re.compile(r"full|\bft\b|permanent|probation", re.I)
 
 
+def zip_town(zipcode):
+    with open("us_zips.csv", encoding="utf-8") as f:
+        for line in f:
+            if zipcode and line.startswith(zipcode[:5] + ","):
+                return line.split(",")[1]
+    return ""
+
+
 def city_of(a, zipcode):
     """These listings often give a building or a department as the place, so prefer the employer's own town."""
     name = re.sub(r"\s*\([A-Z]{2}\)", "", a["job-employer"]).strip()
     name = re.sub(r",? (Wisconsin|Vermont)$", "", name)
     if re.match(r"(State|Commonwealth) of ", name):  # its postcode is the state capital's, not the job's
         m = re.match(r"([A-Z][A-Za-z .']+?)( County)?, ([A-Z]{2}|[A-Z][a-z]+( [A-Z][a-z]+)?)\b", a.get("job-location", ""))
-        return m.group(1) if m and not m.group(2) else ""  # a county isn't a town
+        if m and not m.group(2):
+            return m.group(1)
+        # A county isn't a town. South Carolina's postcodes are the college's own, so they can name it; the capital's (292) can't.
+        if name != "State of South Carolina" or not m or zipcode[:3] == "292":
+            return ""
+        return zip_town(zipcode)
     m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2},? \d{5}", a.get("job-location", "")) or re.match(r"(?:City|Town|Village|Borough|Township) of ([A-Z][^,(/-]+)", name) or re.match(r"([^,]+), (?:City|Town|Village) of$", name)
     if m:
         return m.group(1).strip()
-    with open("us_zips.csv", encoding="utf-8") as f:
-        for line in f:
-            if zipcode and line.startswith(zipcode[:5] + ","):
-                return line.split(",")[1]
+    if zip_town(zipcode):
+        return zip_town(zipcode)
     m = re.match(r"([A-Z][A-Za-z .']+), [A-Z]{2}$", a.get("job-location", ""))
     return m.group(1) if m else ""
 
