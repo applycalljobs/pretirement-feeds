@@ -31,24 +31,27 @@ label{{display:block;font-weight:600;margin:24px 0 8px}}
 select{{width:100%;min-height:56px;padding:10px 14px;font:inherit;color:inherit;background:#fff;border:2px solid var(--navy);border-radius:6px}}
 section{{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;border-radius:6px}}section p:last-child{{margin:0}}
 .note{{margin-top:24px}}footer{{color:var(--soft);font-size:16px}}
-[hidden]{{display:none!important}}@media(max-width:760px){{header img{{height:48px}}}}
-</style></head><body>
+[hidden]{{display:none!important}}
+.embed header,.embed footer,.embed h1,.embed h1+p,.embed .note,.embed .back{{display:none}}.embed main{{max-width:none;padding:4px;min-height:100vh;display:flex;flex-direction:column}}.embed #states{{flex:1;display:flex}}.embed section{{flex:1}}#hint{{display:none}}.embed #hint{{display:block}}.embed label{{margin-top:4px}}.embed section{{margin-top:12px;padding:18px}}
+@media(max-width:760px){{header img{{height:48px}}}}
+</style><script>if(new URLSearchParams(location.search).has("embed")){{document.documentElement.className="embed";document.write('<base target="_blank">')}}</script></head><body>
 <header><a href="https://www.pretirement.jobs/"><img src="../quiz/img/logo.png" alt="Pretirement.jobs home" width="72" height="60"></a></header>
 <main><h1>Going back to work with a teacher's pension</h1>
 <p>Every state has its own rules on going back to a school or other public job. Pick the state that pays your pension.</p>
 <div id="pick" hidden><label for="state">Which state pays your pension?</label>
 <select id="state"><option value="">Choose a state</option>{opts}</select></div>
 <div id="states">
+<section id="hint"><p>Pick your state and its rules will show here.</p></section>
 {secs}
 </div>
 <p class="note">These are the main points, not the whole of the rules, and we read them in December 2026. The date you retired and the plan you're in can change the answer. Some big cities run their own systems. Call your retirement system before you accept anything, and ask for the answer in writing.</p>
-<p><a href="{GUIDE}">Back to jobs for retired teachers</a></p></main>
+<p class="back"><a href="{GUIDE}">Back to jobs for retired teachers</a></p></main>
 <footer>Pretirement.jobs doesn't save the state you pick.</footer>
 <script>
-const sel=document.getElementById("state"),all=[...document.querySelectorAll("#states section")];
+const sel=document.getElementById("state"),all=[...document.querySelectorAll("#states section:not(#hint)")],hint=document.getElementById("hint");
 document.getElementById("pick").hidden=false;
-const show=(id,focus)=>{{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";if(hit&&focus)hit.querySelector("h2").focus({{preventScroll:true}})}};
-sel.addEventListener("change",()=>{{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname);show(sel.value,true)}});
+const show=(id,focus)=>{{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";hint.hidden=!!hit;if(hit&&focus)hit.querySelector("h2").focus({{preventScroll:true}})}};
+sel.addEventListener("change",()=>{{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname+location.search);show(sel.value,true)}});
 addEventListener("hashchange",()=>{{show(location.hash.slice(1));scrollTo(0,0)}});
 show(location.hash.slice(1));
 </script></body></html>'''

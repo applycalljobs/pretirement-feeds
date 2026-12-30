@@ -20,14 +20,17 @@ label{display:block;font-weight:600;margin:24px 0 8px}
 select{width:100%;min-height:56px;padding:10px 14px;font:inherit;color:inherit;background:#fff;border:2px solid var(--navy);border-radius:6px}
 section{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;border-radius:6px}section p:last-child{margin:0}
 .note{margin-top:24px}footer{color:var(--soft);font-size:16px}
-[hidden]{display:none!important}@media(max-width:760px){header img{height:48px}}
-</style></head><body>
+[hidden]{display:none!important}
+.embed header,.embed footer,.embed h1,.embed h1+p,.embed .note,.embed .back{display:none}.embed main{max-width:none;padding:4px;min-height:100vh;display:flex;flex-direction:column}.embed #states{flex:1;display:flex}.embed section{flex:1}#hint{display:none}.embed #hint{display:block}.embed label{margin-top:4px}.embed section{margin-top:12px;padding:18px}
+@media(max-width:760px){header img{height:48px}}
+</style><script>if(new URLSearchParams(location.search).has("embed")){document.documentElement.className="embed";document.write('<base target="_blank">')}</script></head><body>
 <header><a href="https://www.pretirement.jobs/"><img src="../quiz/img/logo.png" alt="Pretirement.jobs home" width="72" height="60"></a></header>
 <main><h1>Going back to work with a teacher's pension</h1>
 <p>Every state has its own rules on going back to a school or other public job. Pick the state that pays your pension.</p>
 <div id="pick" hidden><label for="state">Which state pays your pension?</label>
 <select id="state"><option value="">Choose a state</option><option value="alabama">Alabama</option><option value="alaska">Alaska</option><option value="arizona">Arizona</option><option value="arkansas">Arkansas</option><option value="california">California</option><option value="colorado">Colorado</option><option value="connecticut">Connecticut</option><option value="delaware">Delaware</option><option value="district-of-columbia">District of Columbia</option><option value="florida">Florida</option><option value="georgia">Georgia</option><option value="hawaii">Hawaii</option><option value="idaho">Idaho</option><option value="illinois">Illinois</option><option value="indiana">Indiana</option><option value="iowa">Iowa</option><option value="kansas">Kansas</option><option value="kentucky">Kentucky</option><option value="louisiana">Louisiana</option><option value="maine">Maine</option><option value="maryland">Maryland</option><option value="massachusetts">Massachusetts</option><option value="michigan">Michigan</option><option value="minnesota">Minnesota</option><option value="mississippi">Mississippi</option><option value="missouri">Missouri</option><option value="montana">Montana</option><option value="nebraska">Nebraska</option><option value="nevada">Nevada</option><option value="new-hampshire">New Hampshire</option><option value="new-jersey">New Jersey</option><option value="new-mexico">New Mexico</option><option value="new-york">New York</option><option value="north-carolina">North Carolina</option><option value="north-dakota">North Dakota</option><option value="ohio">Ohio</option><option value="oklahoma">Oklahoma</option><option value="oregon">Oregon</option><option value="pennsylvania">Pennsylvania</option><option value="rhode-island">Rhode Island</option><option value="south-carolina">South Carolina</option><option value="south-dakota">South Dakota</option><option value="tennessee">Tennessee</option><option value="texas">Texas</option><option value="utah">Utah</option><option value="vermont">Vermont</option><option value="virginia">Virginia</option><option value="washington">Washington</option><option value="west-virginia">West Virginia</option><option value="wisconsin">Wisconsin</option><option value="wyoming">Wyoming</option></select></div>
 <div id="states">
+<section id="hint"><p>Pick your state and its rules will show here.</p></section>
 <section id="s-alabama"><h2 tabindex="-1">Alabama</h2><h3>How long you wait</h3><p>At least 30 days, with no job agreed before you retire.</p><h3>What else to know</h3><p>You can't come back to a permanent full-time job.</p><p><a href="https://www.rsa-al.gov/uploads/files/TRS_Postretirement_Employment_Restrictions_2026.pdf">Earn more than $40,000</a> from covered employers in 2026 and your pension is suspended. Private jobs don't count.</p></section>
 <section id="s-alaska"><h2 tabindex="-1">Alaska</h2><h3>How long you wait</h3><p>For the same employer, six months if you retired before 62, or 60 days if you were 62 or older.</p><h3>What else to know</h3><p>A permanent job in the teachers' system <a href="https://drb.alaska.gov/employer/return2work.html">suspends your pension</a>. Temporary, private and out-of-state work doesn't.</p></section>
 <section id="s-arizona"><h2 tabindex="-1">Arizona</h2><h3>How long you wait</h3><p>None if you work under 20 hours a week.</p><h3>What else to know</h3><p>You can <a href="https://www.azasrs.gov/content/return-work">work more once a year has passed</a> since you left, if you've reached normal retirement age.</p></section>
@@ -81,13 +84,13 @@ section{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;bord
 <section id="s-wyoming"><h2 tabindex="-1">Wyoming</h2><h3>How long you wait</h3><p>At least 30 days, with no job agreed before you retire.</p><h3>What else to know</h3><p>You then choose between <a href="https://retirement.wyo.gov/?p=4415400">keeping your pension</a> and going back to paying in for a bigger one later.</p></section>
 </div>
 <p class="note">These are the main points, not the whole of the rules, and we read them in December 2026. The date you retired and the plan you're in can change the answer. Some big cities run their own systems. Call your retirement system before you accept anything, and ask for the answer in writing.</p>
-<p><a href="https://www.pretirement.jobs/blog/encore-careers/jobs-for-retired-teachers">Back to jobs for retired teachers</a></p></main>
+<p class="back"><a href="https://www.pretirement.jobs/blog/encore-careers/jobs-for-retired-teachers">Back to jobs for retired teachers</a></p></main>
 <footer>Pretirement.jobs doesn't save the state you pick.</footer>
 <script>
-const sel=document.getElementById("state"),all=[...document.querySelectorAll("#states section")];
+const sel=document.getElementById("state"),all=[...document.querySelectorAll("#states section:not(#hint)")],hint=document.getElementById("hint");
 document.getElementById("pick").hidden=false;
-const show=(id,focus)=>{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";if(hit&&focus)hit.querySelector("h2").focus({preventScroll:true})};
-sel.addEventListener("change",()=>{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname);show(sel.value,true)});
+const show=(id,focus)=>{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";hint.hidden=!!hit;if(hit&&focus)hit.querySelector("h2").focus({preventScroll:true})};
+sel.addEventListener("change",()=>{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname+location.search);show(sel.value,true)});
 addEventListener("hashchange",()=>{show(location.hash.slice(1));scrollTo(0,0)});
 show(location.hash.slice(1));
 </script></body></html>
