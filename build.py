@@ -325,7 +325,8 @@ def idea(j, text):
     if s == "delawarenorth":
         place = re.search(r"(employee|on-site|dorm[- ]style|furnished|shared|staff|seasonal|company|affordable|low-cost) (employee )?housing"
                           r"|housing (is )?(available|included|provided)|\bRV (site|spot|space)", text, re.I)
-        if j["unit"] == "Parks & Resorts" and place and not BOSS.search(t):
+        none = re.search(r"no (team member |employee |staff )?housing|housing is not available", text, re.I)
+        if j["unit"] == "Parks & Resorts" and place and not none and not BOSS.search(t):
             return "live-somewhere-new"
         venue = re.search(r"arena|stadium|hockey|football|baseball|ballpark|garden", j["venue"], re.I) or j["unit"] == "Boston Holdings"
         if venue and re.search(r"usher|guest|ticket|tour|attendant|cashier|concession|greeter|host|retail|server|runner|suite", t, re.I) \
