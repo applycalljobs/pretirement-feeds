@@ -33,6 +33,7 @@ section{{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;bor
 .note{{margin-top:24px}}footer{{color:var(--soft);font-size:16px}}
 [hidden]{{display:none!important}}
 .embed header,.embed footer,.embed h1,.embed h1+p,.embed .note,.embed .back{{display:none}}.embed main{{max-width:none;padding:4px;min-height:100vh;display:flex;flex-direction:column}}.embed #states{{flex:1;display:flex}}.embed section{{flex:1}}#hint{{display:none}}.embed #hint{{display:block}}.embed label{{margin-top:4px}}.embed section{{margin-top:12px;padding:18px}}
+@media(max-width:480px){{.embed body{{font-size:16px;line-height:1.45}}.embed section{{padding:14px}}.embed h2{{font-size:28px}}.embed h3{{font-size:16px;margin:12px 0 2px}}.embed p{{margin-bottom:8px}}}}
 @media(max-width:760px){{header img{{height:48px}}}}
 </style><script>if(new URLSearchParams(location.search).has("embed")){{document.documentElement.className="embed";document.write('<base target="_blank">')}}</script></head><body>
 <header><a href="https://www.pretirement.jobs/"><img src="../quiz/img/logo.png" alt="Pretirement.jobs home" width="72" height="60"></a></header>
