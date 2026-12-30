@@ -103,8 +103,9 @@ if (new URLSearchParams(location.search).has("embed")) {
 // Where answers go. Fill in from the Google Form: its address ending in /formResponse, and the entry number of each question.
 const FORM = { url: "https://docs.google.com/forms/d/e/1FAIpQLSeCTbhI0xlbIsbsoTqJN3WrMw9GliaZDlUb25MqUagFHWjMpA/formResponse", entry: { wishes: 371573291, words: 544984137, never: 713721411, neverWords: 681615028, hours: 1159585495, cover: 655888177, away: 1684987261, state: 1759825619, suggested: 468391716, missing: 1219286565 } };
 
+const EMBED = document.documentElement.className === "embed" && parent !== window;
 // The address people share.
-const PAGE = "https://applycalljobs.github.io/pretirement-feeds/quiz/";
+const PAGE = EMBED ? `${SITE}/quiz` : "https://applycalljobs.github.io/pretirement-feeds/quiz/";
 const STATES = "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming".split(",");
 const STEPS = [
   { key: "wishes", list: WISHES, many: true, own: "words", other: "Something else", img: "live-somewhere-new", q: "What did I always say I’d do if I had the time?", hint: "Pick as many as you like, or use your own words." },
@@ -197,16 +198,18 @@ function result() {
   ${r.gaps.length || r.unknown ? `<section class="band pale gap"><h2>What we don’t have yet</h2><p>${r.gaps.length ? `You’re also interested in ${gaps}. We don’t have much for that yet.` : `You told us “${esc(a.words.trim())}”, and we don’t have a match for that yet.`} Answers like yours help us choose what to add.</p></section>` : ""}
   ${more.length ? `<section class="band"><h2>Also worth a look</h2><div class="two">${more.map(k => { const y = AREAS[k.key], l = seeAll(k), s = sample(k, 3); return `<article><img src="img/${y.slug}.jpg" alt="" loading="lazy"><h3>${y.name}</h3><p>${y.what}</p><p>${why(k.key, r)}</p>${s.length ? `<ul>${s.map(j => `<li><a href="${esc(jobLink(j))}">${esc(j.title)}</a>, ${esc(j.city)}, ${esc(j.state)}</li>`).join("")}</ul>` : `<p>${none(k)}</p>`}<p class="links"><a href="${SITE}/${y.slug}">What the work is like</a>${l ? `<a href="${esc(l.url)}">${esc(l.text)}</a>` : ""}</p></article>`; }).join("")}</div></section>` : ""}
   <section class="band pale"><h2>Before you decide</h2><p>${a.cover === "yes" || a.cover === "unsure" ? `Ask each employer how many hours you need for health cover and when it starts. <a href="${SITE}${AREAS.health.read[1]}">See what to ask</a>. ` : ""}If you take Social Security before your full retirement age, earning over a limit reduces your payments for now. <a href="${SITE}${AREAS.expert.read[1]}">See the 2027 limit</a>.</p>
-    <div class="row"><button class="btn line" id="change">Change my answers</button><button class="btn line" id="again">Start again</button><button class="btn line" id="share">Share the quiz</button><a href="${SITE}/jobs">Browse every job</a></div></section>
+    <div class="row"><button class="btn line" id="change">Change my answers</button><button class="btn line" id="again">Start again</button><button class="btn line" id="share">Share the quiz</button><a href="${SITE}/jobs">Browse every job</a></div><div id="sharing" hidden></div></section>
   ${FORM.url ? "" : `<section class="band saved"><h2>Preview only: what we’d save</h2><p>Visitors won’t see this. Nothing is being saved yet.</p><dl>${Object.entries(record(a, r)).filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>`}`;
   app.querySelector("#change").onclick = () => go(0);
   app.querySelector("#again").onclick = () => { a = blank(); go(0); };
-  app.querySelector("#share").onclick = async e => {
-    const b = e.currentTarget, text = `I got “${x.name}”. What work would suit you now?`;
-    try {
-      if (navigator.share) return await navigator.share({ title: "What work would suit you now?", text, url: PAGE });
-      await navigator.clipboard.writeText(`${text} ${PAGE}`); b.textContent = "Link copied";
-    } catch (err) { if (err.name !== "AbortError") prompt("Copy this link:", PAGE); }
+  app.querySelector("#share").onclick = async () => {
+    const box = app.querySelector("#sharing"), text = `I got “${x.name}”. What work would suit you now? ${PAGE}`;
+    // The phone's own share sheet only outside a frame: inside one it can crash Chrome.
+    if (!EMBED && navigator.share) return navigator.share({ title: "What work would suit you now?", text }).catch(() => {});
+    box.hidden = false;
+    box.innerHTML = `<label class="field">Copy this and send it to a friend<input readonly value="${esc(text)}"></label><p id="copied" role="status"></p><p class="links"><a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PAGE)}">Share on Facebook</a></p>`;
+    const input = box.querySelector("input"); input.focus(); input.select();
+    try { await navigator.clipboard.writeText(text); box.querySelector("#copied").textContent = "Copied."; } catch {}
   };
   send(record(a, r));
   focus();
@@ -221,7 +224,6 @@ function send(rec) {
 }
 
 const focus = () => app.querySelector("#q")?.focus({ preventScroll: true });
-const EMBED = document.documentElement.className === "embed" && parent !== window;
 const tell = extra => EMBED && parent.postMessage({ pjQuiz: Math.ceil(document.body.getBoundingClientRect().height), ...extra }, SITE);
 function go(step) { a.step = step; keep(); show(); scrollTo(0, 0); focus(); tell({ top: true }); }
 const show = () => a.step < STEPS.length ? ask() : result();
