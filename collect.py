@@ -178,6 +178,8 @@ def paylocity():
         ("Core Transit", "84b94097-4c70-4a9a-ac35-40d1c86db101/Eagle-Valley-Transportation-Authority", ""),
         ("Security National", "9a4020ea-da6d-42ca-b6cc-969357f7c2f6/Security-National-Financial-Corporation", r"funeral (assistant|home transport)"),
         ("Fairmount Memorial Association", "45c1379d-572d-4f22-8ebc-d63525dd4604/Fairmount-Memorial-Association", r"funeral|usher"),
+        ("Everstory Partners", "2675e266-dbb2-413d-8f11-ff8712c88fa1/Everstory-Partners", r"funeral attendant"),
+        ("Snake River Sporting Club", "3dfd571c-5f15-447f-9fdf-58fc4eadc8eb/Snake-River-Sporting-Club", ""),
         ("Cogir Senior Living", "2aa7b2c9-a8ae-41e4-adb4-2a709c95429e/Cogir-Management-USA-Inc", r"concierge|receptionist|front desk|dining (room )?(server|host)|\bhost(ess)?\b"),
         ("Sunnyside Communities", "913c05c1-0014-454d-9cd8-841a5907f671/Sunnyside-Presbyterian-Home", r"concierge|receptionist|front desk|server"),
         ("Williamsburg Landing", "f54fb39b-ac4c-43e7-aff2-ca6d8a46093f/Williamsburg-Landing-Inc", r"concierge|receptionist|front desk|server"),
@@ -528,6 +530,10 @@ def city_of(a, zipcode):
         m = re.match(r"([A-Z][A-Za-z .']+?)( County)?, ([A-Z]{2}|[A-Z][a-z]+( [A-Z][a-z]+)?)\b", a.get("job-location", ""))
         if m and not m.group(2):
             return m.group(1)
+        # Iowa writes "Marshalltown - 50158 - Marshall County", Nevada just "Sparks".
+        m2 = re.match(r"([A-Z][A-Za-z .']+?) - \d{5}\b", a.get("job-location", "")) or (name == "State of Nevada" and re.match(r"([A-Z][a-z]+(?: [A-Z][a-z]+)?)$", a.get("job-location", "").strip()))
+        if m2 and m2.group(1) != "Statewide":
+            return m2.group(1)
         # A county isn't a town. South Carolina's postcodes are the college's own, so they can name it; the capital's (292) can't.
         if name != "State of South Carolina" or not m or zipcode[:3] == "292":
             return ""

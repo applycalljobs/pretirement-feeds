@@ -279,6 +279,8 @@ def idea(j, text):
         return "live-somewhere-new" if re.search(r"summer season|summer 2\d{3}", text, re.I) and not BOSS.search(t) else None
     if s == "paylocity" and j["employer"] == "Rock Creek Cattle Company":
         return "live-somewhere-new" if re.search(r"availability housing|housing available", text, re.I) and not BOSS.search(t) else None
+    if s == "paylocity" and j["employer"] == "Snake River Sporting Club":  # Jackson, Wyoming
+        return "live-somewhere-new" if re.search(r"employee housing based on availability", text, re.I) and not BOSS.search(t) else None
     if s == "paylocity" and j["employer"] in ("Desert Highlands", "Cherry Hills Country Club"):
         return "ballpark-and-arena-jobs"
     if s == "paylocity" and re.search(r"bookkeep", t, re.I):
