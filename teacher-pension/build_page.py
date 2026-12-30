@@ -7,7 +7,7 @@ slug=lambda n:n.lower().replace(' ','-')
 def rich(t,u):
     t=html.escape(t,quote=False)
     return re.sub(r'\[([^\]]+)\](?:\(([^)]+)\))?',lambda m:f'<a href="{html.escape(m[2] or u)}">{m[1]}</a>',t)
-secs='\n'.join(f'<section id="s-{slug(n)}"><h2 tabindex="-1">{n}</h2><h3>How long you wait</h3><p>{rich(w,u)}</p><h3>What else to know</h3>'+''.join(f'<p>{rich(f,u)}</p>' for f in fs)+'</section>' for n,w,fs,u in S)
+secs='\n'.join(f'<section id="s-{slug(n)}"><h2>{n}</h2><h3>How long you wait</h3><p>{rich(w,u)}</p><h3>What else to know</h3>'+''.join(f'<p>{rich(f,u)}</p>' for f in fs)+'</section>' for n,w,fs,u in S)
 opts=''.join(f'<option value="{slug(n)}">{n}</option>' for n,*_ in S)
 page=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,7 +41,7 @@ section{{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;bor
 <p>Every state has its own rules on going back to a school or other public job. Pick the state that pays your pension.</p>
 <div id="pick" hidden><label for="state">Which state pays your pension?</label>
 <select id="state"><option value="">Choose a state</option>{opts}</select></div>
-<div id="states">
+<div id="states" aria-live="polite">
 <section id="hint"><p>Pick your state and its rules will show here.</p></section>
 {secs}
 </div>
@@ -51,8 +51,8 @@ section{{background:var(--pale);padding:clamp(20px,4vw,32px);margin-top:24px;bor
 <script>
 const sel=document.getElementById("state"),all=[...document.querySelectorAll("#states section:not(#hint)")],hint=document.getElementById("hint");
 document.getElementById("pick").hidden=false;
-const show=(id,focus)=>{{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";hint.hidden=!!hit;if(hit&&focus)hit.querySelector("h2").focus({{preventScroll:true}})}};
-sel.addEventListener("change",()=>{{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname+location.search);show(sel.value,true)}});
+const show=id=>{{const hit=all.find(s=>s.id==="s-"+id);all.forEach(s=>s.hidden=s!==hit);sel.value=hit?id:"";hint.hidden=!!hit;}};
+sel.addEventListener("change",()=>{{history.replaceState(null,"",sel.value?"#"+sel.value:location.pathname+location.search);show(sel.value)}});
 addEventListener("hashchange",()=>{{show(location.hash.slice(1));scrollTo(0,0)}});
 show(location.hash.slice(1));
 </script></body></html>'''
