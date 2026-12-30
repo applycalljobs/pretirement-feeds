@@ -39,7 +39,7 @@ fieldset input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy
 fieldset input:focus-visible{outline:0}
 .field{display:block;margin-top:22px;font-weight:600}
 .field small{display:block;font-weight:400;color:var(--soft);font-size:16px}
-.field input,.field select{display:block;width:100%;margin-top:8px;min-height:52px;padding:10px 14px;font:inherit;font-weight:400;color:inherit;background:#fff;border:2px solid var(--line);border-radius:6px}
+.field input,.field textarea,.field select{display:block;width:100%;margin-top:8px;min-height:52px;padding:10px 14px;font:inherit;font-weight:400;color:inherit;background:#fff;border:2px solid var(--line);border-radius:6px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 26px;font:600 18px/1.25 Inter,system-ui,sans-serif;border:2px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;text-decoration:none;cursor:pointer}
 .btn.line{background:#fff;color:var(--navy)}
@@ -207,8 +207,8 @@ function result() {
     // The phone's own share sheet only outside a frame: inside one it can crash Chrome.
     if (!EMBED && navigator.share) return navigator.share({ title: "What work would suit you now?", text }).catch(() => {});
     box.hidden = false;
-    box.innerHTML = `<label class="field">Copy this and send it to a friend<input readonly value="${esc(text)}"></label><p id="copied" role="status"></p><p class="links"><a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PAGE)}">Share on Facebook</a></p>`;
-    const input = box.querySelector("input"); input.focus(); input.select();
+    box.innerHTML = `<label class="field">Copy this and send it to a friend<textarea readonly rows="4">${esc(text)}</textarea></label><p id="copied" role="status"></p><p class="links"><a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PAGE)}">Share on Facebook</a></p>`;
+    const input = box.querySelector("textarea"); input.focus(); input.select();
     try { await navigator.clipboard.writeText(text); box.querySelector("#copied").textContent = "Copied."; } catch {}
   };
   send(record(a, r));
