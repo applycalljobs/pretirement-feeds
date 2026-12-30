@@ -590,8 +590,11 @@ def governmentjobs():
         name = a["job-type"] + " " + a["job-title"]
         full = FULL.search(name) and not re.search(r"part[- ]?time", name, re.I)
         part = not full and (PART.search(name) or re.search(r"crossing guard", a["job-title"], re.I))
+        city = city_of(a, job["postcode"])
+        if re.match(r"(State|Commonwealth) of ", a["job-employer"]) and zip_town(job["postcode"]) != city:
+            job["postcode"] = ""  # the state office's postcode would put the job in the wrong town
         return {**job, "id": "governmentjobs-" + a["job-id"].split("-")[0], "url": link, "title": a["job-title"],
-                "description": html.unescape(job["description"]), "city": city_of(a, job["postcode"]), "type": "Part time" if part else "Full time" if full else None}
+                "description": html.unescape(job["description"]), "city": city, "type": "Part time" if part else "Full time" if full else None}
     return many(one, list(found.values()))
 
 
