@@ -226,7 +226,8 @@ const tell = extra => EMBED && parent.postMessage({ pjQuiz: Math.ceil(document.b
 function go(step) { a.step = step; keep(); show(); scrollTo(0, 0); focus(); tell({ top: true }); }
 const show = () => a.step < STEPS.length ? ask() : result();
 show();
-if (EMBED) new ResizeObserver(() => tell()).observe(document.body);
+// Repeated because the outer page may not be listening yet, or may redraw the frame.
+if (EMBED) { new ResizeObserver(() => tell()).observe(document.body); setInterval(tell, 1000); }
 }
 </script>
 </body>
