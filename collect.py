@@ -192,6 +192,13 @@ def paylocity():
         ("LedgerLogix", "e29c37bf-da2e-4a0f-944a-7929b644f97e/LedgerLogix-a-TP4-Advisors-Inc-Company", r"bookkeep"),
         # One board for many parishes and Catholic schools around Orlando: each ad names its own employer.
         (None, "0e555ce1-3014-41b1-81d6-b2aa90e64eb1/Z-Do-Not-Use", r"substitute teacher|bus driver|after ?care|extended day|teacher (assistant|aide)|kitchen aid|bookkeeper"),
+        # The same for parishes and Catholic schools around San Antonio.
+        (None, "e516bb57-f9aa-4037-a9db-559136397a5e/Archdiocese-of-San-Antonio", r"substitute (pool|teacher|school nurse|admin)|after ?school care|instructional assistant|bus driver|bookkeeper"),
+        # And Austin, Memphis, and a board shared by many parishes and schools without its own name.
+        (None, "06701394-e13b-4fba-97f2-6e59451468ba", r"substitute|bus driver|\baide\b|bookkeeper"),
+        (None, "5d18d74e-7e09-484d-90de-5b7781f6cd40", r"substitute|bus driver|\baide\b|bookkeeper"),
+        (None, "b181f77f-0432-453f-b229-869d786bb46c/Available-Positions", r"substitute|bus driver|\baide\b|after ?care|bookkeeper"),
+        ("La Gorce Country Club", "404ffc07-6842-47aa-be2e-272b9bf71abd/La-Gorce-Country-Club", r"golf operations"),
         ("Best Cleaners", "2046ec26-e176-4198-8af4-99fc5cc3bb67/Best-Cleaners", r"tailor|seamst"),
     ]
     wanted = []
@@ -456,6 +463,7 @@ def colorado():
 
 
 def umasslowell():
+    """Not in refresh.sh since Dec 31, 2026: the site began asking visitors to prove they're people, and we don't work around that."""
     base, paths = "https://explorejobs.uml.edu", []
     for n in range(1, 20):
         found = re.findall(r'href="(/en-us/job/\d+/[^"]*)"', get(f"{base}/en-us/listing/?page={n}&page-items=20") or "")

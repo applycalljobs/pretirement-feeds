@@ -29,7 +29,7 @@ IDEAS = {
     "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
     "part-time-jobs-with-health-insurance": ("Get health cover until 65", 1500, "Sales / Distribution"),
     "companion-care-jobs": ("Be the reason someone stays home", 1300, "Social Services / Nursing"),
-    "school-day-jobs": ("Get your summers back", 1000, "Education / Training"),
+    "school-day-jobs": ("Get your summers back", 1200, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
     "part-time-expert-jobs": ("Keep the craft, lose the commute", 1200, "Consulting"),
@@ -289,10 +289,12 @@ def idea(j, text):
         return "live-somewhere-new" if re.search(r"availability housing|housing available", text, re.I) and not BOSS.search(t) else None
     if s == "paylocity" and j["employer"] == "Snake River Sporting Club":  # Jackson, Wyoming
         return "live-somewhere-new" if re.search(r"employee housing based on availability", text, re.I) and not BOSS.search(t) else None
-    if s == "paylocity" and j["employer"] in ("Desert Highlands", "Cherry Hills Country Club"):
+    if s == "paylocity" and j["employer"] in ("Desert Highlands", "Cherry Hills Country Club", "La Gorce Country Club"):
         return "ballpark-and-arena-jobs"
     if s == "paylocity" and re.search(r"bookkeep", t, re.I):
         return "part-time-expert-jobs" if kind(j, text) == "Part time" else None
+    if s == "paylocity" and j.get("board") == "schools" and "2025-2026" in text and not re.search(r"2026-(20)?27|26/27", t + text):
+        return None  # last school year's advert, still up
     if s == "paylocity" and j.get("board") == "schools":
         return "school-day-jobs"
     if s == "paylocity" and re.search(r"\bfuneral\b", t, re.I):
