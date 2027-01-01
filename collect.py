@@ -28,8 +28,8 @@ UA = "Mozilla/5.0 (compatible; JobFeedBot/1.0)"
 WORKERS = 4
 
 
-def get(url, body=None, tries=3):
-    headers = {"User-Agent": UA, "Accept": "application/json, text/html, */*"}
+def get(url, body=None, tries=3, accept="application/json, text/html, */*"):
+    headers = {"User-Agent": UA, "Accept": accept}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -91,7 +91,7 @@ def from_posting(url, employer, source, page=None):
         "title": html.unescape(d.get("title") or ""), "url": url,
         "employer": employer or html.unescape((d.get("hiringOrganization") or {}).get("name") or "").strip().removesuffix(" I"),
         "description": d.get("description") or "",
-        "city": {"YNP": "Yellowstone National Park"}.get(a.get("addressLocality"), a.get("addressLocality") or ""),
+        "city": {"YNP": "Yellowstone National Park", "SAN PEDRO": "San Antonio" if employer == "Municipal Golf Association" else "San Pedro"}.get(a.get("addressLocality"), a.get("addressLocality") or ""),
         "state": (a.get("addressRegion") or "").split(",")[0], "postcode": a.get("postalCode") or "",
         "country": country or "", "date": (d.get("datePosted") or "")[:10],
         "expires": (d.get("validThrough") or "")[:10], "type": d.get("employmentType"),
@@ -209,6 +209,11 @@ def paylocity():
         (None, "5d18d74e-7e09-484d-90de-5b7781f6cd40", r"substitute|bus driver|\baide\b|bookkeeper"),
         (None, "b181f77f-0432-453f-b229-869d786bb46c/Available-Positions", r"substitute|bus driver|\baide\b|after ?care|bookkeeper"),
         ("La Gorce Country Club", "404ffc07-6842-47aa-be2e-272b9bf71abd/La-Gorce-Country-Club", r"golf operations"),
+        ("Country Club of Detroit", "06b6e42c-ac72-4769-8cf6-b8c29c597bdc/Country-Club-of-Detroit", r"host"),
+        ("Fox Chapel Golf Club", "2d1bba13-6a3e-4835-b789-a82c31be2bd7/Fox-Chapel-Golf-Club", r"host|receptionist"),
+        ("Seabreeze Management Company", "c186837b-c3f7-4e2a-b409-65b726466b00/Seabreeze-Management-Company", r"\bhost\b|front desk (assoc|conc)|golf course outside"),
+        ("Hollytree Country Club", "9ffb552f-bb54-4983-8923-3532bc588202/Hollytree-Country-Club-LLC", r"golf outside"),
+        ("Municipal Golf Association", "dbce50d6-ed2c-4394-8e7c-c73a11688e41/Municipal-Golf-Association", r"pro shop|outside operations"),
         ("Best Cleaners", "2046ec26-e176-4198-8af4-99fc5cc3bb67/Best-Cleaners", r"tailor|seamst"),
     ]
     wanted = []
@@ -472,6 +477,44 @@ def colorado():
     return many(one, wanted)
 
 
+# Universities whose Workday site allows robots, answers this collector without a robot check (addresses on wd1 and wd5, and Carnegie Mellon,
+# ask for one, so leave them out), and whose adverts promise staff free classes themselves:
+# name, address, site, state, and where the work is (text in the advert's location, then the town; "" is the rest).
+WORKDAY = [
+    ("Xavier University", "xavier.wd108", "XavierCareers", "OH", {"Cincinnati": "Cincinnati"}),
+    ("Saint Leo University", "saintleo.wd503", "SLU", "FL", {"University Campus": "Saint Leo"}),
+    ("Seattle University", "seattleu.wd108", "SeattleUJobs", "WA", {"": "Seattle"}),
+    ("Dickinson College", "dickinson.wd108", "Jobs", "PA", {"": "Carlisle"}),
+    ("Vermont State University", "vsc.wd108", "VTSU", "VT", {"Lyndon": "Lyndonville", "Johnson": "Johnson", "Castleton": "Castleton", "Randolph": "Randolph Center"}),
+]
+FREE_CLASSES = re.compile(r"tuition (remission|waiver|fee waiver|benefits?)|free tuition|100% paid tuition", re.I)
+FAMILY_ONLY = re.compile(r"(free tuition|tuition (remission|waiver|benefits?)) for (eligible )?(dependents|children)", re.I)
+SHORT = re.compile(r"\b(temp|temporary|casual|seasonal|on[- ]call|pool|adjunct|work[- ]study|resident assistant|contingent|accepting applications)\b", re.I)
+
+
+def workday():
+    jobs = []
+    for name, host, site, state, towns in WORKDAY:
+        urls = [u for u in locs(get(f"https://{host}.myworkdayjobs.com/{site}/siteMap.xml")) if "/job/" in u]
+        words = lambda u: re.sub(r"[-_]+", " ", u.split("/")[-1])
+        wanted = [u for u in urls if CAMPUS.search(words(u)) and not ACADEMIC.search(words(u)) and not SHORT.search(words(u))]
+
+        def one(url):
+            page = get(url, accept="text/html") or ""
+            j = from_posting(url, name, "workday", page) if page else None
+            if not j or SHORT.search(j["title"]) or not FREE_CLASSES.search(plain(j["description"])) or FAMILY_ONLY.search(plain(j["description"])):
+                return None
+            place = html.unescape(j["city"])
+            j["place"] = place
+            j["city"] = next((town for key, town in towns.items() if key in place), None)
+            j["state"], j["id"], j["country"] = state, f"workday-{host.split('.')[0]}-{url.rsplit('_', 1)[-1]}", "US"
+            return j
+        got = many(one, wanted)
+        print("workday", name, "urls", len(urls), "wanted", len(wanted), "kept", len(got), file=sys.stderr)
+        jobs += got
+    return jobs
+
+
 def umasslowell():
     """Not in refresh.sh since Dec 31, 2026: the site began asking visitors to prove they're people, and we don't work around that."""
     base, paths = "https://explorejobs.uml.edu", []
@@ -690,7 +733,7 @@ if __name__ == "__main__":
             "compass": compass, "jacksonhewitt": jacksonhewitt, "comfortkeepers": comfortkeepers,
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
             "colorado": colorado, "governmentjobs": governmentjobs,
-            "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell,
+            "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:
