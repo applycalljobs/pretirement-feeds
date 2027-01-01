@@ -376,7 +376,7 @@ def idea(j, text):
     if s in ("brightstar", "bayada"):
         if kind(j, text) != "Part time" or BOSS.search(t) or re.search(r"live[- ]in|new grad|overnight|student|assistant professor", t, re.I):
             return None
-        if re.search(r"\b(RN|LPN|LVN)\b|nurse|therapist|patholog|social worker", t, re.I) and not re.search(r"\baide\b|assistant", t, re.I):
+        if re.search(r"\b(RN|LPN|LVN)\b|nurse|therapist|patholog|social worker", t, re.I) and not re.search(r"\baide\b|assistant|CNA|certified nurs", t, re.I):
             return "part-time-expert-jobs"
         if re.search(r"companion|homemaker|caregiver|personal care aide|home ?care aide", t, re.I) and not re.search(r"\b(CNA|HHA|certified)\b", t, re.I):
             return "companion-care-jobs"
