@@ -11,6 +11,7 @@ by Aramark (10 seconds) and Addus (2 seconds).
 """
 import collections
 import csv
+import datetime
 import concurrent.futures as cf
 import gzip
 import html
@@ -76,6 +77,8 @@ def from_posting(url, employer, source, page=None):
     if isinstance(place, list):
         place = place[0] if place else {}
     a = place.get("address") or {} if isinstance(place, dict) else str(place)
+    if isinstance(a, list):
+        a = a[0] if a else {}
     if isinstance(a, str):  # "Castro Valley, CA"
         near = re.search(r"([^,]+), ([A-Z]{2})\b", a)
         a = {"addressLocality": near.group(1).strip(), "addressRegion": near.group(2)} if near else {}
@@ -515,6 +518,76 @@ def workday():
     return jobs
 
 
+def careersite(source, employer, sitemap, wanted, number, skip=r"(?!)"):
+    """An employer's own career site: every advert in its sitemap whose address matches, read one by one."""
+    first = locs(get(sitemap, accept="*/*"))
+    parts = [u for u in first if re.search(r"\.xml|sitemap", u)]
+    urls = [u for part in parts for u in locs(get(part, accept="*/*"))] if len(parts) > len(first) / 2 else first
+    urls = list(dict.fromkeys(urls))
+    chosen = [u for u in urls if re.search(wanted, u, re.I) and not re.search(skip, u, re.I)]
+    print(source, "urls", len(urls), "wanted", len(chosen), file=sys.stderr)
+    jobs = many(lambda u: from_posting(u, employer, source, get(u, accept="text/html") or " "), chosen)
+    for j in jobs:
+        j["id"] = f"{source}-{re.search(number, j['url']).group(1)}"
+    return jobs
+
+
+NOT_BOSS = r"manager|supervisor|director|lead\b|specialist-[iv]+\b"
+
+
+def crackerbarrel():  # every advert says part-timers can have health insurance from day one
+    return careersite("crackerbarrel", "Cracker Barrel", "https://careers.crackerbarrel.com/sitemap_index.xml",
+                      r"/job/(host|retail-sales|guest-services-and-sales)/", r"/([^/]+)/?$")
+
+
+def michaels():
+    return careersite("michaels", "Michaels", "https://careers.michaels.com/us/en/sitemap_index.xml",
+                      r"/job/.*(framer|framing|host|team-member|cashier|sales|event)", r"/job/([^/]+)/", NOT_BOSS + r"|full-time|/FT-|truck|stock|replen|midnight|overnight")
+
+
+def nationalexpress():
+    jobs = careersite("nationalexpress", None, "https://careers.summitllc.com/us/en/sitemap_index.xml",
+                      r"school-(bus|van)-driver|bus-(assistant|monitor|aide|attendant)", r"/job/([^/]+)/", NOT_BOSS)
+    for j in jobs:  # one company, two names; the advert says which
+        j["employer"] = "Durham School Services" if "Durham School Services" in j["description"] else "Summit School Services"
+    return jobs
+
+
+CARE = r"companion|caregiver|homemaker|personal-care|home-care-aide|nurse|\brn\b|\blpn\b|\blvn\b|therap|patholog|social-work"
+
+
+def brightstar():
+    return careersite("brightstar", "BrightStar Care", "https://careers.brightstarcare.com/sitemap_index.xml",
+                      r"job-detail-.*(" + CARE + ")", r"job-detail-(\d+)", NOT_BOSS + r"|nurs(e|ing)-assistant|new-grad")
+
+
+def bayada():
+    return careersite("bayada", "BAYADA Home Health Care", "https://jobs.bayada.com/sitemap.xml",
+                      r"/en/jobs/.*(" + CARE + ")", r"/jobs/(\d+)/", NOT_BOSS + r"|nurs(e|ing)-assistant|new-grad|residency|volunteer|intern")
+
+
+def careerplug():
+    """Home care agencies' own adverts on the board of the Home Care Association of America; each names its agency."""
+    wanted = {}
+    for n in range(1, 200):
+        page = get(f"https://hcaoa-careers.careerplug.com/jobs?page={n}", accept="text/html") or ""
+        rows = re.findall(r'href="/jobs/(\d+)"[^>]*>.*?class="name">([^<]*)<.*?Location:</span>\s*([^<]*?)\s*</div>.*?Post Date:</span>\s*(\d\d)-(\d\d)-(\d\d)', page, re.S)
+        if not rows:
+            break
+        for number, title, place, m, d, y in rows:
+            posted = f"20{y}-{m}-{d}"
+            if posted >= str(datetime.date.today() - datetime.timedelta(days=150)) and re.search(r"companion|caregiver|homemaker|personal care|home ?care aide", title, re.I) \
+                    and not re.search(r"\b(CNA|HHA|certified|nurse|live[- ]in|overnight|manager|coordinator|director)\b", title, re.I):
+                wanted[number] = posted
+    print("careerplug wanted", len(wanted), file=sys.stderr)
+
+    def one(item):
+        url = f"https://app.careerplug.com/jobs/{item[0]}"
+        job = from_posting(url, None, "careerplug", get(url, accept="text/html") or " ")
+        return job and {**job, "id": f"careerplug-{item[0]}", "date": item[1], "description": html.unescape(job["description"])}
+    return many(one, wanted.items())
+
+
 def umasslowell():
     """Not in refresh.sh since Dec 31, 2026: the site began asking visitors to prove they're people, and we don't work around that."""
     base, paths = "https://explorejobs.uml.edu", []
@@ -733,7 +806,8 @@ if __name__ == "__main__":
             "compass": compass, "jacksonhewitt": jacksonhewitt, "comfortkeepers": comfortkeepers,
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
             "colorado": colorado, "governmentjobs": governmentjobs,
-            "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday,
+            "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday, "crackerbarrel": crackerbarrel, "michaels": michaels,
+            "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:

@@ -27,12 +27,12 @@ STATES = dict(zip(
 # slug: (label, ceiling, occupational field used by the site)
 IDEAS = {
     "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
-    "part-time-jobs-with-health-insurance": ("Get health cover until 65", 1500, "Sales / Distribution"),
-    "companion-care-jobs": ("Be the reason someone stays home", 1300, "Social Services / Nursing"),
-    "school-day-jobs": ("Get your summers back", 1200, "Education / Training"),
+    "part-time-jobs-with-health-insurance": ("Get health cover until 65", 4000, "Sales / Distribution"),
+    "companion-care-jobs": ("Be the reason someone stays home", 2500, "Social Services / Nursing"),
+    "school-day-jobs": ("Get your summers back", 2500, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
-    "part-time-expert-jobs": ("Keep the craft, lose the commute", 1200, "Consulting"),
+    "part-time-expert-jobs": ("Keep the craft, lose the commute", 2500, "Consulting"),
     "ballpark-and-arena-jobs": ("Never miss a home game", 300, "Tourism / Hospitality / Leisure"),
     "front-desk-and-host-jobs": ("Be the friendly face", 1000, "Administration / Customer Service"),
 }
@@ -267,7 +267,7 @@ def kind(j, text):
     if shift:
         return shift.group(1) + " time"
     label = f"{j.get('type') or ''}".upper().replace("_", " ").replace("-", " ")
-    if re.search(r"part[- ]?time", j["title"], re.I) or "PART TIME" in label or "CASUAL" in label:
+    if re.search(r"part[- ]?time|per[- ]diem|\bPRN\b|as needed", j["title"], re.I) or "PART TIME" in label or "CASUAL" in label or "PER DIEM" in label:
         return "Part time"
     if "FULL TIME" in label:
         return "Full time"
@@ -356,6 +356,23 @@ def idea(j, text):
                 and re.search(r"usher|guest|ticket|attendant|cashier|concession|host|runner|suite|stand|retail|server", t, re.I) \
                 and not re.search(r"cook|culinary|chef|warehouse|sanitation|supervis|supv", t, re.I) and not BOSS.search(t):
             return "ballpark-and-arena-jobs"
+    if s in ("crackerbarrel", "michaels"):
+        cover = re.search(r"health insurance eligibility on day 1 - full and part-time|benefits for both full-time and part-time", text, re.I)
+        return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) else None
+    if s == "careerplug":
+        if BOSS.search(t) or re.search(r"\b(CNA|HHA|PCT|nurse|RN|LPN|student|intern|pediatric|child)\b", t, re.I) or not kind(j, text):
+            return None
+        return "companion-care-jobs"
+    if s == "nationalexpress":
+        return "school-day-jobs" if kind(j, text) == "Part time" and re.search(r"school|student", text, re.I) and not BOSS.search(t) else None
+    if s in ("brightstar", "bayada"):
+        if kind(j, text) != "Part time" or BOSS.search(t) or re.search(r"live[- ]in|new grad|overnight|student|assistant professor", t, re.I):
+            return None
+        if re.search(r"\b(RN|LPN|LVN)\b|nurse|therapist|patholog|social worker", t, re.I) and not re.search(r"\baide\b|assistant", t, re.I):
+            return "part-time-expert-jobs"
+        if re.search(r"companion|homemaker|caregiver|personal care aide|home ?care aide", t, re.I) and not re.search(r"\b(CNA|HHA|certified)\b", t, re.I):
+            return "companion-care-jobs"
+        return None
     if s == "lowes" and re.search(r"part[- ]time", t, re.I) and re.search(r"health insurance", text, re.I):
         return "part-time-jobs-with-health-insurance"
     if s in ("addus", "comfortkeepers") and re.search(r"companion|homemaker|caregiver|home ?care aide", t, re.I) \
