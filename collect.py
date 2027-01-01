@@ -545,6 +545,11 @@ def michaels():
                       r"/job/.*(framer|framing|host|team-member|cashier|sales|event)", r"/job/([^/]+)/", NOT_BOSS + r"|full-time|/FT-|truck|stock|replen|midnight|overnight")
 
 
+def truist():  # every advert says people working 20 hours or more a week are eligible for benefits
+    return careersite("truist", "Truist", "https://careers.truist.com/us/en/sitemap_index.xml",
+                      r"/job/.*(teller|universal-banker)", r"/job/([^/]+)/", NOT_BOSS + r"|branch-leader")
+
+
 def nationalexpress():
     jobs = careersite("nationalexpress", None, "https://careers.summitllc.com/us/en/sitemap_index.xml",
                       r"school-(bus|van)-driver|bus-(assistant|monitor|aide|attendant)", r"/job/([^/]+)/", NOT_BOSS)
@@ -807,7 +812,7 @@ if __name__ == "__main__":
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
             "colorado": colorado, "governmentjobs": governmentjobs,
             "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday, "crackerbarrel": crackerbarrel, "michaels": michaels,
-            "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
+            "truist": truist, "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:

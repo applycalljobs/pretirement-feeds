@@ -266,6 +266,8 @@ def kind(j, text):
     shift = re.search(r"Shift Type: (Full|Part) Time", text)
     if shift:
         return shift.group(1) + " time"
+    if j["source"] == "careerplug" and re.search(r"part[- ]?time", text, re.I):  # the board's own label is often left at full time
+        return "Part time"
     label = f"{j.get('type') or ''}".upper().replace("_", " ").replace("-", " ")
     if re.search(r"part[- ]?time|per[- ]diem|\bPRN\b|as needed", j["title"], re.I) or "PART TIME" in label or "CASUAL" in label or "PER DIEM" in label:
         return "Part time"
@@ -359,10 +361,16 @@ def idea(j, text):
     if s in ("crackerbarrel", "michaels"):
         cover = re.search(r"health insurance eligibility on day 1 - full and part-time|benefits for both full-time and part-time", text, re.I)
         return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) else None
+    if s == "truist":
+        cover = re.search(r"working 20 hours or more per week are eligible for benefits", text, re.I) and re.search(r"\bmedical\b", text, re.I)
+        return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) and not re.search(r"\b1\d (hrs|hours)", t, re.I) else None
     if s == "careerplug":
-        if BOSS.search(t) or re.search(r"\b(CNA|HHA|PCT|nurse|RN|LPN|student|intern|pediatric|child)\b", t, re.I) or not kind(j, text):
+        if BOSS.search(t) or re.search(r"\b(CNA|HHA|PCT|nurse|RN|LPN|student|intern|pediatric|child|nights?|nightshift|overnight|24|live[- ]in|full[- ]time)\b", t, re.I):
             return None
-        return "companion-care-jobs"
+        # some adverts ask for a man, a woman or a nationality; we don't carry those
+        if re.search(r"\b(fe)?male\b", t, re.I) or re.search(r"\b((fe)?male|indian|asian|hispanic|christian|american|filipin[oa]) (caregiver|companion|aide)s? (is |are )?(preferred|needed|wanted|only|required)|(fe)?male (only|preferred|required)", text, re.I):
+            return None
+        return "companion-care-jobs" if kind(j, text) == "Part time" else None
     if s == "nationalexpress":
         return "school-day-jobs" if kind(j, text) == "Part time" and re.search(r"school|student", text, re.I) and not BOSS.search(t) else None
     if s in ("brightstar", "bayada"):
@@ -404,10 +412,11 @@ def listed(folder):
 
 def main(src, dest, today):
     now, why = dt.date.fromisoformat(today), collections.Counter()
-    picked, seen, old = collections.defaultdict(list), set(), listed(dest)
+    picked, seen, old, offices = collections.defaultdict(list), set(), listed(dest), collections.Counter()
     for path in sorted(glob.glob(f"{src}/*.jsonl")):
         with open(path) as f:
             found = [json.loads(line) for line in f]
+        found.sort(key=lambda j: j["date"] or "", reverse=True)
         for j in sorted(found, key=lambda j: str(j["id"]) not in old):
             # Emoji can fail to save in some databases, and one bad job could hold up a whole import.
             j["title"] = re.sub(r"[\U00010000-\U0010FFFF]", "", j["title"])
@@ -459,6 +468,11 @@ def main(src, dest, today):
                 why["repeat of same job in same city"] += 1
                 continue
             seen.add(key)
+            if j["source"] == "careerplug":  # some agencies post the same opening over and over; two a town is plenty
+                offices[j["employer"], j["city"].lower()] += 1
+                if offices[j["employer"], j["city"].lower()] > 2:
+                    why["same agency, same town"] += 1
+                    continue
             if j["source"] == "comfortkeepers":
                 j["title"] = job_only(j["title"])
             picked[slug].append(j)
