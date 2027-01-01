@@ -16,6 +16,7 @@ import gzip
 import html
 import http.client
 import json
+import pathlib
 import re
 import sys
 import time
@@ -159,11 +160,20 @@ def starbucks():
     return many(lambda u: from_posting(u, "Starbucks", "starbucks"), spread(us, lambda u: pat.search(u).group(1), 800))
 
 
+def known(part_of_url):
+    """Adverts already in our feeds: a sitemap can leave out a job whose page is still open."""
+    found = []
+    for f in sorted((pathlib.Path(__file__).parent / "feeds").glob("*.xml")):
+        found += [html.unescape(u) for u in re.findall(r"<url>(.*?)</url>", f.read_text()) if part_of_url in u]
+    return found
+
+
 def lowes():
     urls = []
     for n in range(1, 9):
         urls += [u for u in locs(get(f"https://talent.lowes.com/us/en/sitemap{n}.xml")) if "/job/" in u]
     part = [u for u in urls if re.search(r"part-time", u, re.I) and not re.search(r"season|intern", u, re.I)]
+    part = list({re.search(r"/job/([^/]+)", u).group(1): u for u in part + known("talent.lowes.com/")}.values())
     print("lowes urls", len(urls), "part-time", len(part), file=sys.stderr)
     jobs = many(lambda u: from_posting(u, "Lowe's", "lowes"), spread(part, lambda u: u.split("/")[-1], 2500))
     for j in jobs:
