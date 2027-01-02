@@ -19,6 +19,7 @@ import http.client
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -211,6 +212,8 @@ def paylocity():
         (None, "06701394-e13b-4fba-97f2-6e59451468ba", r"substitute|bus driver|\baide\b|bookkeeper"),
         (None, "5d18d74e-7e09-484d-90de-5b7781f6cd40", r"substitute|bus driver|\baide\b|bookkeeper"),
         (None, "b181f77f-0432-453f-b229-869d786bb46c/Available-Positions", r"substitute|bus driver|\baide\b|after ?care|bookkeeper"),
+        (None, "b860a030-214c-4a77-9981-fa88facd11f3", r"substitute|bus driver|\baide\b|after ?care|bookkeeper"),  # Rockford
+        (None, "3b2c6269-8728-4475-9b6f-a60511dcbb26", r"substitute|bus driver|\baide\b|after ?care aide|bookkeeper"),  # Jefferson City
         ("La Gorce Country Club", "404ffc07-6842-47aa-be2e-272b9bf71abd/La-Gorce-Country-Club", r"golf operations"),
         ("Country Club of Detroit", "06b6e42c-ac72-4769-8cf6-b8c29c597bdc/Country-Club-of-Detroit", r"host"),
         ("Fox Chapel Golf Club", "2d1bba13-6a3e-4835-b789-a82c31be2bd7/Fox-Chapel-Golf-Club", r"host|receptionist"),
@@ -550,6 +553,50 @@ def truist():  # every advert says people working 20 hours or more a week are el
                       r"/job/.*(teller|universal-banker)", r"/job/([^/]+)/", NOT_BOSS + r"|branch-leader")
 
 
+def pnc():  # adverts list medical cover among the options for part-time staff
+    return careersite("pnc", "PNC Bank", "https://careers.pnc.com/global/en/sitemap_index.xml",
+                      r"/job/.*(teller|branch-banker|universal-banker)", r"/job/([^/]+)/", NOT_BOSS + r"|full-time")
+
+
+def redsox():
+    """Fenway Park's own job list on Lever, which offers it openly for reading."""
+    jobs = []
+    for j in json.loads(get("https://api.lever.co/v0/postings/redsox?mode=json") or "[]"):
+        if re.search(r"usher|greeter|ticket taker|ticket (operations|services) rep|guest|fan (services|&)|event staff|retail", j["text"], re.I):
+            lists = "".join(f"<p><strong>{x['text']}</strong></p><ul>{x['content']}</ul>" for x in j.get("lists", []))
+            jobs.append({"source": "redsox", "id": "redsox-" + j["id"], "title": re.sub(r"^20\d\d ", "", j["text"]), "url": j["hostedUrl"],
+                         "employer": "Boston Red Sox", "description": j["description"] + lists + j.get("additional", ""), "city": "Boston", "state": "MA",
+                         "postcode": "", "country": "US", "date": str(datetime.date.fromtimestamp(j["createdAt"] / 1000)), "expires": "", "type": "Part time", "salary": None})
+    print("redsox", len(jobs), file=sys.stderr)
+    return jobs
+
+
+def kelly():  # Kelly Education finds substitute teachers for school districts
+    return careersite("kelly", "Kelly Education", "https://www.mykelly.com/sitemap.xml",
+                      r"/job/.*(substitut|sub-teacher)", r"/job/(\d+)", r"manager|recruiter|coordinator|nurse|custod")
+
+
+def elara():
+    return careersite("elara", "Elara Caring", "https://careers.elara.com/us/en/sitemap_index.xml",
+                      r"/job/.*(per-?diem|prn|part-?time)", r"/job/([^/]+)/", NOT_BOSS + r"|aide|attendant|CNA")
+
+
+def enterprise():
+    """Car delivery drivers. The site builds each advert in the browser, so tools/render.js opens it there."""
+    urls = [u for u in locs(get("https://jobs.enterprise.com/sitemap.xml", accept="*/*")) if u.endswith(".xml")] or ["https://jobs.enterprise.com/sitemap.xml"]
+    urls = list(dict.fromkeys(u for part in urls for u in locs(get(part, accept="*/*")) if re.search(r"driver[^/]*/[0-9A-F]{32}/job", u)
+                              and not re.search(r"cdl|/dot-|sales|manager|mechanic|full-t", u)))
+    print("enterprise urls", len(urls), file=sys.stderr)
+    done = subprocess.run(["node", "tools/render.js"], input="\n".join(urls), capture_output=True, text=True).stdout
+    jobs = []
+    for line in done.splitlines():
+        row = json.loads(line)
+        job = from_posting(row["url"], "Enterprise Mobility", "enterprise", '<script type="application/ld+json">' + row["ld"] + "</script>")
+        if job:
+            jobs.append({**job, "id": "enterprise-" + row["url"].split("/")[-3]})
+    return jobs
+
+
 def nationalexpress():
     jobs = careersite("nationalexpress", None, "https://careers.summitllc.com/us/en/sitemap_index.xml",
                       r"school-(bus|van)-driver|bus-(assistant|monitor|aide|attendant)", r"/job/([^/]+)/", NOT_BOSS)
@@ -571,20 +618,24 @@ def bayada():
                       r"/en/jobs/.*(" + CARE + ")", r"/jobs/(\d+)/", NOT_BOSS + r"|nurs(e|ing)-assistant|new-grad|residency|volunteer|intern")
 
 
+CARE_BOARDS = ["hcaoa-careers", "hce-careers", "firstlight-careers", "qualicare-careers"]
+
+
 def careerplug():
-    """Home care agencies' own adverts on the board of the Home Care Association of America; each names its agency."""
+    """Home care agencies' own adverts, on the Home Care Association of America's board and three franchise boards; each names its agency."""
     wanted = {}
-    for n in range(1, 200):
-        page = get(f"https://hcaoa-careers.careerplug.com/jobs?page={n}", accept="text/html") or ""
-        rows = re.findall(r'href="/jobs/(\d+)"[^>]*>.*?class="name">([^<]*)<.*?Location:</span>\s*([^<]*?)\s*</div>.*?Post Date:</span>\s*(\d\d)-(\d\d)-(\d\d)', page, re.S)
-        if not rows:
-            break
-        for number, title, place, m, d, y in rows:
-            posted = f"20{y}-{m}-{d}"
-            if posted >= str(datetime.date.today() - datetime.timedelta(days=150)) and re.search(r"companion|caregiver|homemaker|personal care|home ?care aide", title, re.I) \
-                    and not re.search(r"\b(CNA|HHA|certified|nurse|live[- ]in|overnight|manager|coordinator|director)\b", title, re.I):
-                wanted[number] = posted
-    print("careerplug wanted", len(wanted), file=sys.stderr)
+    for board in CARE_BOARDS:
+        for n in range(1, 200):
+            page = get(f"https://{board}.careerplug.com/jobs?page={n}", accept="text/html") or ""
+            rows = re.findall(r'href="/jobs/(\d+)"[^>]*>.*?class="name">([^<]*)<.*?Location:</span>\s*([^<]*?)\s*</div>.*?Post Date:</span>\s*(\d\d)-(\d\d)-(\d\d)', page, re.S)
+            if not rows:
+                break
+            for number, title, place, m, d, y in rows:
+                posted = f"20{y}-{m}-{d}"
+                if posted >= str(datetime.date.today() - datetime.timedelta(days=150)) and re.search(r"companion|caregiver|homemaker|personal care|home ?care aide", title, re.I) \
+                        and not re.search(r"\b(CNA|HHA|certified|nurse|live[- ]in|overnight|manager|coordinator|director)\b", title, re.I):
+                    wanted[number] = posted
+        print("careerplug", board, "wanted so far", len(wanted), file=sys.stderr)
 
     def one(item):
         url = f"https://app.careerplug.com/jobs/{item[0]}"
@@ -629,6 +680,8 @@ def umasslowell():
 NURSE = r"\bnurse\b|\b(RN|LPN|LVN)\b"
 TEACH = r"(nurs|weld|automotive|plumb|electric|hvac|carpent|construction|machin|culinary|business|account|bookkeep|health|medical|dental|cosmet|sewing|trade|cna|emt|computer|office).*(faculty|instructor|adjunct|lecturer)|(faculty|instructor|adjunct|lecturer).*(nurs|weld|automotive|plumb|electric|hvac|carpent|construction|machin|culinary|business|account|bookkeep|health|medical|dental|cosmet|sewing|trade|cna|emt|computer|office)"
 GARDEN = r"gardener|greenhouse|horticultur|grounds ?keeper.*(garden|park)"
+LIBRARY = r"librar.*(assist|aide|clerk|page|associate|attendant|technician|monitor|greeter|shelver|circulation)|(assist|aide|clerk|page|associate|attendant|technician|shelver|circulation).*librar"
+DRIVER = r"(van|shuttle|transit|transport(ation)?|courier|meals|senior|trolley|paratransit|delivery|mail).*driver|driver.*(van|shuttle|transit|courier|meals|senior|trolley|paratransit|delivery)|\bcourier\b"
 CITY = {
     "crossing guard": r"crossing guard|school traffic supervisor",
     "golf": r"golf.*(marshal|starter|ranger|attendant|aide|shop|cashier|associate|clerk|cart|assistant|player)|(marshal|starter|ranger|player assist|cart attend).*golf",
@@ -647,6 +700,19 @@ CITY = {
     "substitute teacher": r"substitute teacher|guest teacher",
     "gardener": GARDEN,
     "greenhouse": GARDEN,
+    "library part time": LIBRARY,
+    "library assistant": LIBRARY,
+    "library clerk": LIBRARY,
+    "library page": LIBRARY,
+    "visitor center": r"visitor|welcome|tourism|information (desk|clerk|aide)",
+    "senior center": r"senior (center|services|program).*(aide|assistant|attendant|clerk|driver|recept|host)|(aide|assistant|attendant|clerk|driver|recept|host).*senior (center|services|program)",
+    "office assistant part time": r"office (assistant|aide|clerk)|clerical (aide|assistant)|clerk",
+    "van driver": DRIVER,
+    "shuttle driver": DRIVER,
+    "transit driver part time": DRIVER,
+    "courier": DRIVER,
+    "school bus driver": r"bus driver",
+    "paraprofessional substitute": r"substitute.*(para|aide|secretary|clerk)|(para|aide|secretary|clerk).*substitute",
 }
 NOT_CITY = re.compile(r"volunteer|intern\b|practitioner|detention|jail|correction|inmate|full[- ]time (temporary )?(faculty|instructor)|tenure|manager|director|superintendent|mechanic|supervisor of|coordinator|maintenance|\bpool\b.*faculty", re.I)
 PART = re.compile(r"part[- ]?time|\bpt\b|p/t|season|temporary|parttime|casual|per diem|relief|adjunct|intermittent|non-full|substitute|on[- ]call|extra help", re.I)
@@ -812,7 +878,7 @@ if __name__ == "__main__":
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
             "colorado": colorado, "governmentjobs": governmentjobs,
             "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday, "crackerbarrel": crackerbarrel, "michaels": michaels,
-            "truist": truist, "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
+            "truist": truist, "pnc": pnc, "redsox": redsox, "kelly": kelly, "elara": elara, "enterprise": enterprise, "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:

@@ -34,6 +34,7 @@ IDEAS = {
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
     "part-time-expert-jobs": ("Keep the craft, lose the commute", 2500, "Consulting"),
     "ballpark-and-arena-jobs": ("Never miss a home game", 300, "Tourism / Hospitality / Leisure"),
+    "driving-jobs": ("Get paid to drive", 700, "Administration / Customer Service"),
     "front-desk-and-host-jobs": ("Be the friendly face", 1000, "Administration / Customer Service"),
 }
 
@@ -140,6 +141,8 @@ def number(s):
 
 def pay(text):
     """Return (low, high, "HOUR" or "YEAR"), or None when the advert is silent or unclear."""
+    if "Kelly" in text and re.search(r"\$ ?[\d.,]+[^$\n]{0,40}?(per day|/ ?day|/? ?daily\b)|guest teachers?: from \$", text, re.I):
+        return None  # substitute teachers are paid by the day; the site only has hourly and yearly pay
     found, tipped = [], []  # tipped: a guaranteed minimum with tips, used only when no other pay is given
     for m in re.finditer(NUM + r"(?P<u1>" + HOUR + "|" + YEAR + r")?(?:" + TO + r"\$?\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?!\d))?(?P<u2>" + HOUR + "|" + YEAR + ")?", text, re.I):
         before = text[max(0, m.start() - 45):m.start()]
@@ -323,6 +326,14 @@ def idea(j, text):
             return "school-day-jobs"
         if re.search(r"bookkeep|account|\bnurse\b|\b(RN|LPN|LVN)\b|faculty|instructor|adjunct|lecturer|tutor|garden|greenhouse|horticult", t, re.I):
             return "part-time-expert-jobs"
+        if re.search(r"bus driver", t, re.I):
+            return "school-day-jobs" if re.search(r"school", t + " " + j["employer"], re.I) else "driving-jobs"
+        if re.search(r"driver|courier", t, re.I):
+            return None if re.search(r"truck|cdl|plow|refuse|sanitation|waste|ambulance|equipment", t, re.I) else "driving-jobs"
+        if re.search(r"substitute", t, re.I) and not re.search(r"librar", t, re.I):
+            return "school-day-jobs"
+        if not re.search(r"front|recept|greet|museum|guide|docent|host|librar|visitor|welcome|touris|information|senior|office (assist|aide|clerk)|clerical", t, re.I) or re.search(r"home health|senior (accountant|engineer|planner|analyst|plan)", t, re.I):
+            return None
         return "front-desk-and-host-jobs"
     if s == "kempersports" or s == "paylocity" and j["employer"] == "Western Golf Properties":
         return None if re.search(r"server|host|front desk", t, re.I) else "ballpark-and-arena-jobs"
@@ -361,6 +372,17 @@ def idea(j, text):
     if s in ("crackerbarrel", "michaels"):
         cover = re.search(r"health insurance eligibility on day 1 - full and part-time|benefits for both full-time and part-time", text, re.I)
         return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) else None
+    if s == "kelly":
+        return "school-day-jobs" if re.search(r"\bsub(stitute)?s?\b", t, re.I) and not BOSS.search(t) and kind(j, text) == "Part time" else None
+    if s == "elara":
+        return "part-time-expert-jobs" if re.search(r"\b(RN|LPN|LVN|PT|OT|SLP|MSW)\b|nurse|therapist|patholog|social worker|chaplain", t, re.I) and kind(j, text) == "Part time" and not BOSS.search(t) else None
+    if s == "enterprise":
+        return "driving-jobs" if kind(j, text) == "Part time" and re.search(r"driver", t, re.I) and not BOSS.search(t) else None
+    if s == "pnc":
+        cover = re.search(r"options for part-time employees include:? medical", text, re.I)
+        return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) else None
+    if s == "redsox":
+        return "ballpark-and-arena-jobs" if not BOSS.search(t) else None
     if s == "truist":
         cover = re.search(r"working 20 hours or more per week are eligible for benefits", text, re.I) and re.search(r"\bmedical\b", text, re.I)
         return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) and not re.search(r"\b1\d (hrs|hours)", t, re.I) else None
