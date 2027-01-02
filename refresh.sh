@@ -7,7 +7,7 @@ mkdir "$work/raw" "$work/feeds"
 cp feeds/*.xml "$work/feeds/"
 
 pids=()
-for s in sci firststudent vail lowes paylocity compass jacksonhewitt comfortkeepers umich newsolutions delawarenorth davidsbridal wegmans colorado addus governmentjobs kempersports erickson workday crackerbarrel michaels nationalexpress brightstar bayada careerplug truist pnc redsox kelly elara enterprise; do
+for s in sci firststudent vail lowes paylocity compass jacksonhewitt comfortkeepers umich newsolutions delawarenorth davidsbridal wegmans colorado addus governmentjobs kempersports erickson workday crackerbarrel michaels nationalexpress brightstar bayada careerplug truist pnc redsox kelly elara enterprise brightspring; do
     python3 -I collect.py "$s" "$work/raw" 2> "$work/$s.log" &
     pids+=($!)
 done

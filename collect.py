@@ -571,6 +571,26 @@ def redsox():
     return jobs
 
 
+def brightspring():
+    """All Ways Caring HomeCare and its sister companies. The page's data has one line; the full advert is in the page itself."""
+    urls = [u for u in locs(get("https://careers.brightspringhealth.com/sitemap.xml", accept="*/*"))
+            if re.search(r"/jobs/[^/]*(caregiver|companion|homemaker|home-care-aide|prn|per-diem|part-time)", u)
+            and not re.search(r"manager|supervisor|coordinator|director|rehab-tech|behavior|youth|assistant|dsp|certified-(caregiver|nurs)|overnight|live-in", u)]
+    print("brightspring urls", len(urls), file=sys.stderr)
+
+    def one(u):
+        page = get(u, accept="text/html") or " "
+        job = from_posting(u, None, "brightspring", page)
+        parts = re.findall(r'<h2 class="heading-style-h\d">([^<]*)</h2></div><div class="text-rich-text w-richtext">(.*?)</div></div>', page, re.S)
+        if not job or not parts:
+            return None
+        paid = (job["salary"] or {}).get("value") or {}
+        low, high = (float(paid.get(k) or 0) for k in ("minValue", "maxValue"))
+        line = f"<p>Pay: ${low:.2f}" + (f" to ${high:.2f}" if high > low else "") + " per hour</p>" if paid.get("unitText") == "Hourly" and low else ""
+        return {**job, "id": "brightspring-" + re.search(r"-(20\d\d-\d+)", u).group(1), "description": line + "".join(f"<h3>{h}</h3>{b}" for h, b in parts)}
+    return many(one, urls)
+
+
 def kelly():  # Kelly Education finds substitute teachers for school districts
     return careersite("kelly", "Kelly Education", "https://www.mykelly.com/sitemap.xml",
                       r"/job/.*(substitut|sub-teacher)", r"/job/(\d+)", r"manager|recruiter|coordinator|nurse|custod")
@@ -878,7 +898,7 @@ if __name__ == "__main__":
             "umich": umich, "newsolutions": newsolutions, "davidsbridal": davidsbridal, "wegmans": wegmans,
             "colorado": colorado, "governmentjobs": governmentjobs,
             "kempersports": kempersports, "erickson": erickson, "umasslowell": umasslowell, "workday": workday, "crackerbarrel": crackerbarrel, "michaels": michaels,
-            "truist": truist, "pnc": pnc, "redsox": redsox, "kelly": kelly, "elara": elara, "enterprise": enterprise, "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
+            "truist": truist, "brightspring": brightspring, "pnc": pnc, "redsox": redsox, "kelly": kelly, "elara": elara, "enterprise": enterprise, "nationalexpress": nationalexpress, "brightstar": brightstar, "bayada": bayada, "careerplug": careerplug,
             "delawarenorth": delawarenorth}[name]()
     with open(f"{folder}/{name}.jsonl", "w") as f:
         for j in jobs:

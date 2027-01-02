@@ -25,10 +25,11 @@ STATES = dict(zip(
     "Wyoming,District of Columbia".split(",")))
 
 # slug: (label, ceiling, occupational field used by the site)
+LIMIT = 9900
 IDEAS = {
     "live-somewhere-new": ("Live somewhere new", 700, "Tourism / Hospitality / Leisure"),
     "part-time-jobs-with-health-insurance": ("Get health cover until 65", 4000, "Sales / Distribution"),
-    "companion-care-jobs": ("Be the reason someone stays home", 2500, "Social Services / Nursing"),
+    "companion-care-jobs": ("Be the reason someone stays home", 3000, "Social Services / Nursing"),
     "school-day-jobs": ("Get your summers back", 2500, "Education / Training"),
     "campus-jobs-with-free-classes": ("Go back to campus", 500, "Administration / Customer Service"),
     "funeral-service-jobs": ("Help a family say goodbye", 300, "Public Services"),
@@ -395,7 +396,7 @@ def idea(j, text):
         return "companion-care-jobs" if kind(j, text) == "Part time" else None
     if s == "nationalexpress":
         return "school-day-jobs" if kind(j, text) == "Part time" and re.search(r"school|student", text, re.I) and not BOSS.search(t) else None
-    if s in ("brightstar", "bayada"):
+    if s in ("brightstar", "bayada", "brightspring"):
         if kind(j, text) != "Part time" or BOSS.search(t) or re.search(r"live[- ]in|new grad|overnight|student|assistant professor", t, re.I):
             return None
         if re.search(r"\b(RN|LPN|LVN)\b|nurse|therapist|patholog|social worker", t, re.I) and not re.search(r"\baide\b|assistant|CNA|certified nurs", t, re.I):
@@ -501,6 +502,7 @@ def main(src, dest, today):
                 j["title"] = job_only(j["title"])
             picked[slug].append(j)
     report = {"rejected": dict(why), "feeds": {}}
+    lists = {}
     for slug, (label, ceiling, field) in IDEAS.items():
         # Share the page fairly: take employers in turn, jobs already listed first, then newest, until the ceiling.
         by = collections.defaultdict(list)
@@ -511,6 +513,12 @@ def main(src, dest, today):
             for e in sorted(by):
                 if by[e] and len(jobs) < ceiling:
                     jobs.append(by[e].pop(0))
+        lists[slug] = jobs
+    while sum(map(len, lists.values())) > LIMIT:  # the site holds 10,000 live jobs: shorten the longest section, unlisted jobs first
+        longest = max(lists.values(), key=len)
+        longest.pop(next((i for i in range(len(longest) - 1, -1, -1) if str(longest[i]["id"]) not in old), -1))
+    for slug, (label, ceiling, field) in IDEAS.items():
+        jobs = lists[slug]
         with open(f"{dest}/{slug}.xml", "w", encoding="utf-8") as f:
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n<source>\n<jobs>\n')
             for j in jobs:
