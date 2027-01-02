@@ -387,7 +387,7 @@ def idea(j, text):
         cover = re.search(r"working 20 hours or more per week are eligible for benefits", text, re.I) and re.search(r"\bmedical\b", text, re.I)
         return "part-time-jobs-with-health-insurance" if cover and kind(j, text) == "Part time" and not BOSS.search(t) and not re.search(r"\b1\d (hrs|hours)", t, re.I) else None
     if s == "careerplug":
-        if BOSS.search(t) or re.search(r"\b(CNA|HHA|PCT|nurse|RN|LPN|student|intern|pediatric|child|nights?|nightshift|overnight|24|live[- ]in|full[- ]time)\b", t, re.I):
+        if BOSS.search(t) or re.search(r"\b(CNA|HHA|PCT|nurse|RN|LPN|student|intern|pediatric|child|nights?|nightshift|NOC|overnight|24|live[- ]in|full[- ]time)\b", t, re.I):
             return None
         # some adverts ask for a man, a woman or a nationality; we don't carry those
         if re.search(r"\b(fe)?male\b", t, re.I) or re.search(r"\b((fe)?male|indian|asian|hispanic|christian|american|filipin[oa]) (caregiver|companion|aide)s? (is |are )?(preferred|needed|wanted|only|required)|(fe)?male (only|preferred|required)", text, re.I):
@@ -492,7 +492,9 @@ def main(src, dest, today):
             seen.add(key)
             if j["source"] == "careerplug":  # some agencies post the same opening over and over; two a town is plenty
                 offices[j["employer"], j["city"].lower()] += 1
-                if offices[j["employer"], j["city"].lower()] > 2:
+                offices[j["employer"]] += 1
+                # One office can also post the same advert for every town around it: no more than 20 new ones each.
+                if offices[j["employer"], j["city"].lower()] > 2 or offices[j["employer"]] > 20 and str(j["id"]) not in old:
                     why["same agency, same town"] += 1
                     continue
             if j["source"] == "comfortkeepers":
